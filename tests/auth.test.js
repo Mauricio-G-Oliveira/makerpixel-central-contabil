@@ -41,3 +41,135 @@ describe("authService — permissões e perfis", () => {
     assert.equal(podeAcessar(null, "inicio"), false);
   });
 });
+
+describe("authService — Fase 1: Login de verdade e validação de token", () => {
+  const originalFetch = global.fetch;
+  const storage = new Map();
+  global.localStorage = {
+    getItem: (k) => storage.get(k) || null,
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+    clear: () => storage.clear()
+  };
+
+  test("1. Modo demo: faz login mock sem chamar a API", async () => {
+    let apiChamada = false;
+    global.fetch = async () => {
+      apiChamada = true;
+      throw new Error("Não deveria chamar API em modo demo");
+    };
+
+    const usuario = await AuthCore.fazerLogin("demo@makerpixel.com", "senha123", { modoDemo: true });
+    assert.equal(apiChamada, false);
+    assert.equal(usuario.nome, "Maurício");
+    assert.equal(usuario.perfil, "admin");
+    assert.deepEqual(usuario.areas, AuthCore.IDS_AREAS);
+    assert.equal(AuthCore.obterSessao().email, "demo@makerpixel.com");
+  });
+
+  test("2. Login OK: POST /api/auth/login guarda JWT e usa perfil e áreas da API", async () => {
+    let endpointChamado = "";
+    let bodyEnviado = null;
+
+    global.fetch = async (url, opts) => {
+      endpointChamado = url;
+      bodyEnviado = JSON.parse(opts.body);
+      return new Response(
+        JSON.stringify({
+          token: "jwt_token_real_xyz",
+          usuarioId: "usr-uuid-1",
+          nome: "Contador Silva",
+          email: "silva@contabilidade.com",
+          perfil: "ADMIN_ESCRITORIO",
+          escritorioId: "esc-uuid-1",
+          nomeEscritorio: "Silva Contabilidade",
+          trocarSenhaPrimeiroAcesso: false,
+          testeAtivo: false,
+          diasRestantesTeste: null,
+          suporteAtivo: true,
+          modulosLiberados: ["notasync", "reforma"]
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    };
+
+    const usuario = await AuthCore.fazerLogin("silva@contabilidade.com", "SenhaForte2026", {
+      modoDemo: false,
+      apiUrl: "https://api.makerpixeltech.com.br"
+    });
+
+    assert.equal(endpointChamado, "https://api.makerpixeltech.com.br/api/auth/login");
+    assert.equal(bodyEnviado.email, "silva@contabilidade.com");
+    assert.equal(bodyEnviado.senha, "SenhaForte2026");
+    assert.equal(AuthCore.obterToken(), "jwt_token_real_xyz");
+    assert.equal(usuario.perfil, "ADMIN_ESCRITORIO");
+    assert.deepEqual(usuario.areas, ["notasync", "reforma"]);
+    assert.deepEqual(usuario.modulosLiberados, ["notasync", "reforma"]);
+    assert.equal(AuthCore.obterSessao().nome, "Contador Silva");
+  });
+
+  test("3. Senha errada: status 401 retorna mensagem clara 'E-mail ou senha incorretos.'", async () => {
+    global.fetch = async () => {
+      return new Response(JSON.stringify({ message: "Bad credentials" }), { status: 401 });
+    };
+
+    await assert.rejects(
+      async () => {
+        await AuthCore.fazerLogin("silva@contabilidade.com", "senha_errada", {
+          modoDemo: false,
+          apiUrl: "http://localhost:8080"
+        });
+      },
+      (err) => {
+        assert.equal(err.message, "E-mail ou senha incorretos.");
+        return true;
+      }
+    );
+  });
+
+  test("4. Sem conexão com servidor: erro de rede retorna 'Não consegui falar com o servidor.'", async () => {
+    global.fetch = async () => {
+      throw new TypeError("Failed to fetch");
+    };
+
+    await assert.rejects(
+      async () => {
+        await AuthCore.fazerLogin("silva@contabilidade.com", "qualquer", {
+          modoDemo: false,
+          apiUrl: "http://localhost:8080"
+        });
+      },
+      (err) => {
+        assert.equal(err.message, "Não consegui falar com o servidor.");
+        return true;
+      }
+    );
+  });
+
+  test("5. Token vencido: usuarioAtual com retorno 401 limpa sessão/token e retorna null", async () => {
+    AuthCore.gravarToken("jwt_expirado_123");
+    AuthCore.gravarSessao({ id: "1", nome: "Teste" });
+
+    let eventoAuthExpirou = false;
+    global.window = {
+      dispatchEvent: (e) => {
+        if (e.type === "makerpixel:auth_expirou") eventoAuthExpirou = true;
+      }
+    };
+
+    global.fetch = async (url, opts) => {
+      assert.equal(opts.headers["Authorization"], "Bearer jwt_expirado_123");
+      return new Response(JSON.stringify({ error: "Token expired" }), { status: 401 });
+    };
+
+    const usuario = await AuthCore.validarUsuarioAtual({
+      modoDemo: false,
+      apiUrl: "https://api.makerpixeltech.com.br"
+    });
+
+    assert.equal(usuario, null);
+    assert.equal(AuthCore.obterToken(), "");
+    assert.equal(AuthCore.obterSessao(), null);
+    assert.equal(eventoAuthExpirou, true);
+  });
+});

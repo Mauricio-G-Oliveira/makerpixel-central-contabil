@@ -17,21 +17,8 @@ export function AuthProvider({ children }) {
       modoTeste: !!CONFIG.modoTeste,
       apiUrl: CONFIG.apiUrl,
       precisaConfigurar: async () => false,
-      usuarioAtual: async () => obterSessao(),
-      entrar: async (email, senha) => {
-        // Mock/demo or local auth
-        const usuarioMock = {
-          id: "usr-admin",
-          usuarioId: "usr-admin",
-          nome: "Maurício",
-          email: email || AuthCore.ADMIN_EMAIL,
-          perfil: "admin",
-          ativo: true,
-          areas: AuthCore.IDS_AREAS
-        };
-        gravarSessao(usuarioMock);
-        return usuarioMock;
-      },
+      usuarioAtual: async () => AuthCore.validarUsuarioAtual(CONFIG),
+      entrar: async (email, senha) => AuthCore.fazerLogin(email, senha, CONFIG),
       sair: async () => {
         limparSessao();
       },
@@ -51,7 +38,8 @@ export function AuthProvider({ children }) {
           email: AuthCore.ADMIN_EMAIL,
           perfil: "admin",
           ativo: true,
-          areas: AuthCore.IDS_AREAS
+          areas: AuthCore.IDS_AREAS,
+          modulosLiberados: AuthCore.IDS_AREAS
         };
         gravarSessao(u);
         return u;
@@ -61,27 +49,45 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let vivo = true;
-    try {
-      const sessao = obterSessao();
-      if (vivo) {
-        setEstado({
-          carregando: false,
-          erro: "",
-          auth: authAdapter,
-          usuario: sessao
-        });
+    (async () => {
+      try {
+        const u = await authAdapter.usuarioAtual();
+        if (vivo) {
+          setEstado({
+            carregando: false,
+            erro: "",
+            auth: authAdapter,
+            usuario: u
+          });
+        }
+      } catch (e) {
+        if (vivo) {
+          setEstado({
+            carregando: false,
+            erro: e.message,
+            auth: authAdapter,
+            usuario: null
+          });
+        }
       }
-    } catch (e) {
+    })();
+
+    const onAuthExpirou = () => {
       if (vivo) {
-        setEstado({
-          carregando: false,
-          erro: e.message,
-          auth: authAdapter,
-          usuario: null
-        });
+        setEstado((s) => Object.assign({}, s, { usuario: null }));
       }
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("makerpixel:auth_expirou", onAuthExpirou);
     }
-    return () => { vivo = false; };
+
+    return () => {
+      vivo = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("makerpixel:auth_expirou", onAuthExpirou);
+      }
+    };
   }, [authAdapter]);
 
   const definirUsuario = useCallback((u) => {

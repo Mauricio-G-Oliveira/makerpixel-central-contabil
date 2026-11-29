@@ -87,6 +87,136 @@ export function limparSessao() {
   gravarToken(null);
 }
 
+export async function fazerLogin(email, senha, config = CONFIG) {
+  if (config && config.modoDemo) {
+    const usuarioMock = {
+      id: "usr-admin",
+      usuarioId: "usr-admin",
+      nome: "Maurício",
+      email: email || ADMIN_EMAIL,
+      perfil: "admin",
+      ativo: true,
+      areas: IDS_AREAS,
+      modulosLiberados: IDS_AREAS
+    };
+    gravarSessao(usuarioMock);
+    return usuarioMock;
+  }
+
+  const baseUrl = (config?.apiUrl || CONFIG.apiUrl || "").replace(/\/+$/, "");
+  let res;
+  try {
+    res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: String(email || "").trim(), senha: String(senha || "") })
+    });
+  } catch (err) {
+    throw new Error("Não consegui falar com o servidor.");
+  }
+
+  if (res.status === 401) {
+    throw new Error("E-mail ou senha incorretos.");
+  }
+
+  if (!res.ok) {
+    let msg = `Erro no login (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.mensagem || data?.message || data?.erro) {
+        msg = data.mensagem || data.message || data.erro;
+      }
+    } catch {}
+    throw new Error(msg);
+  }
+
+  const data = await res.json();
+  gravarToken(data.token);
+
+  const modulos = Array.isArray(data.modulosLiberados)
+    ? data.modulosLiberados
+    : (Array.isArray(data.areas) ? data.areas : []);
+
+  const usuarioFormatado = {
+    id: data.usuarioId || data.id,
+    usuarioId: data.usuarioId || data.id,
+    nome: data.nome,
+    email: data.email,
+    perfil: data.perfil,
+    escritorioId: data.escritorioId,
+    nomeEscritorio: data.nomeEscritorio,
+    trocarSenha: !!data.trocarSenhaPrimeiroAcesso,
+    trocarSenhaPrimeiroAcesso: !!data.trocarSenhaPrimeiroAcesso,
+    testeAtivo: !!data.testeAtivo,
+    diasRestantesTeste: data.diasRestantesTeste,
+    suporteAtivo: !!data.suporteAtivo,
+    areas: modulos,
+    modulosLiberados: modulos
+  };
+
+  gravarSessao(usuarioFormatado);
+  return usuarioFormatado;
+}
+
+export async function validarUsuarioAtual(config = CONFIG) {
+  if (config && config.modoDemo) {
+    return obterSessao();
+  }
+
+  const token = obterToken();
+  if (!token) {
+    limparSessao();
+    return null;
+  }
+
+  const baseUrl = (config?.apiUrl || CONFIG.apiUrl || "").replace(/\/+$/, "");
+  try {
+    const res = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      limparSessao();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("makerpixel:auth_expirou"));
+      }
+      return null;
+    }
+
+    if (!res.ok) {
+      limparSessao();
+      return null;
+    }
+
+    const data = await res.json();
+    const modulos = Array.isArray(data.modulosLiberados)
+      ? data.modulosLiberados
+      : (Array.isArray(data.areas) ? data.areas : []);
+
+    const usuarioFormatado = {
+      id: data.usuarioId || data.id,
+      usuarioId: data.usuarioId || data.id,
+      nome: data.nome,
+      email: data.email,
+      perfil: data.perfil,
+      escritorioId: data.escritorioId,
+      nomeEscritorio: data.nomeEscritorio,
+      trocarSenha: !!data.trocarSenhaPrimeiroAcesso,
+      trocarSenhaPrimeiroAcesso: !!data.trocarSenhaPrimeiroAcesso,
+      testeAtivo: !!data.testeAtivo,
+      diasRestantesTeste: data.diasRestantesTeste,
+      suporteAtivo: !!data.suporteAtivo,
+      areas: modulos,
+      modulosLiberados: modulos
+    };
+
+    gravarSessao(usuarioFormatado);
+    return usuarioFormatado;
+  } catch (err) {
+    return obterSessao();
+  }
+}
+
 export const AuthCore = {
   ADMIN_EMAIL,
   AREAS,
@@ -98,7 +228,9 @@ export const AuthCore = {
   gravarToken,
   obterSessao,
   gravarSessao,
-  limparSessao
+  limparSessao,
+  fazerLogin,
+  validarUsuarioAtual
 };
 
 export default AuthCore;

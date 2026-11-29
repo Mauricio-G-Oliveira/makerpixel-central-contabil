@@ -80,6 +80,9 @@ export async function apiRequest(endpoint, {
       limparSessao();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("makerpixel:auth_expirou"));
+        if (window.location && typeof window.location.hash === "string" && !window.location.hash.includes("/login")) {
+          window.location.hash = "#/login";
+        }
       }
       throw new ApiError("Sessão expirada. Por favor, entre novamente.", 401);
     }

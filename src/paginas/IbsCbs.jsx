@@ -178,7 +178,7 @@ export default function IbsCbs() {
           em: new Date().toISOString(),
           lc214: true
         });
-        aviso(`Tabela oficial da LC 214 em uso: ${r.total} NCM(s) carregados.`);
+        aviso(`Tabela da LC 214 em uso: ${r.total} NCM(s) carregados.`);
       }
     } catch (err) {
       aviso("Erro ao carregar tabela da LC 214: " + (err.message || err));
@@ -656,7 +656,7 @@ export default function IbsCbs() {
                 <span className="text-muted">
                   {referencia
                     ? `${referencia.total} NCM(s) carregados de "${referencia.arquivo}".`
-                    : "Usando regras gerais da LC 214/2025 (CBS 0,90% e IBS UF 0,10%). Ative a tabela oficial de mercadorias para enquadramentos de alíquota zero e redução."}
+                    : "Usando regras gerais da LC 214/2025 (CBS 0,90% e IBS UF 0,10%). Ative a tabela de referência de mercadorias para enquadramentos de alíquota zero e redução."}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -874,7 +874,7 @@ export default function IbsCbs() {
               </div>
               <div className="px-4 py-3 bg-surface-2/40 border-t border-line flex flex-wrap items-center justify-between text-[12px] text-muted">
                 <span>Clique na linha para abrir a conferência detalhada com a fundamentação legal e memória de cálculo.</span>
-                <span>Tolerância oficial da Reforma: R$ 0,01.</span>
+                <span>Tolerância da Reforma: R$ 0,01.</span>
               </div>
             </div>
           )}
@@ -904,7 +904,7 @@ export default function IbsCbs() {
         <IntegracaoSieg aoAtualizar={() => {}} />
       )}
 
-      {/* Modal Lado a Lado: Destacado vs Oficial */}
+      {/* Modal Lado a Lado: Destacado vs Calculado */}
       <ModalComparativoReforma
         aberta={modalAberta}
         aoFechar={() => setModalAberta(false)}
@@ -954,9 +954,9 @@ function ConsultaReforma() {
     <section className="cartao space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <div>
-          <h2 className="text-[16px] font-semibold text-ink">Consulta Oficial de Enquadramentos da Reforma (LC 214/2025)</h2>
+          <h2 className="text-[16px] font-semibold text-ink">Consulta de Enquadramentos da Reforma (LC 214/2025)</h2>
           <p className="text-[12.5px] text-muted">
-            Pesquise o NCM ou produto para obter o cClassTrib oficial, o CST esperado, o anexo legal e o percentual de redução.
+            Pesquise o NCM ou produto para obter o cClassTrib sugerido, o CST esperado, o anexo legal e o percentual de redução.
           </p>
         </div>
         <div className="text-[12.5px] text-muted font-medium">
@@ -1117,7 +1117,7 @@ function TabelaCstSvrs() {
       <div className="p-4 border-b border-line">
         <h2 className="text-[16px] font-semibold text-ink">CST do IBS e CBS (SVRS / Receita Federal)</h2>
         <p className="text-[12.5px] text-muted">
-          Tabela oficial de Códigos de Situação Tributária da Reforma Tributária. Cada CST se desdobra em Códigos de Classificação Tributária (cClassTrib de 6 dígitos) que definem o enquadramento na LC 214/2025.
+          Tabela de Códigos de Situação Tributária da Reforma Tributária (SVRS / Receita Federal). Cada CST se desdobra em Códigos de Classificação Tributária (cClassTrib de 6 dígitos) que definem o enquadramento na LC 214/2025.
         </p>
       </div>
       <div className="overflow-x-auto relative">

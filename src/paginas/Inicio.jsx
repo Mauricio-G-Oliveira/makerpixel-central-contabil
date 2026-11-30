@@ -31,7 +31,7 @@ export default function Inicio() {
       id: "reforma",
       titulo: "Reforma Tributária",
       subtitulo: "Auditor IBS/CBS & RTC",
-      desc: "Conferência de alíquotas, cClassTrib, CST e cálculo automático integrado à calculadora oficial.",
+      desc: "Conferência de alíquotas, cClassTrib, CST e cálculo automático que usa a calculadora da Receita Federal (serviço público em piloto).",
       icone: "ibs",
       rota: "/ibs-cbs",
       badge: "Fiscal"

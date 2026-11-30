@@ -124,7 +124,7 @@ export default function SitePublico() {
           </h1>
 
           <p className="mt-6 text-lg sm:text-xl text-slate-300 max-w-3xl mx-auto leading-relaxed">
-            Sincronização contínua de notas fiscais com NotaSync, Auditoria completa de IBS/CBS, Gerador de DANFSe 100% no navegador, Conciliação bancária automatizada e conversão de XML para Excel em segundos.
+            Sincronização contínua de notas fiscais com NotaSync, Auditoria completa de IBS/CBS, Gerador de DANFSe no navegador via WASM, Conciliação bancária automatizada e conversão de XML para Excel em segundos.
           </p>
 
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -193,7 +193,7 @@ export default function SitePublico() {
               </div>
               <h3 className="text-xl font-bold text-white mb-2">Auditor IBS/CBS & RTC</h3>
               <p className="text-slate-400 text-sm leading-relaxed">
-                Calculadora oficial da LC 214/2025. Identifica divergências de alíquotas, enquadramentos indevidos e ausência de tags da NT 2025.002 com comparativo lado a lado.
+                Usa a calculadora da Receita Federal (serviço público em piloto) conforme a LC 214/2025. Identifica divergências de alíquotas, enquadramentos indevidos e ausência de tags da NT 2025.002 com comparativo lado a lado.
               </p>
             </div>
 
@@ -202,7 +202,7 @@ export default function SitePublico() {
               <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-6">
                 <Icone nome="danfse" className="w-6 h-6" />
               </div>
-              <h3 className="text-xl font-bold text-white mb-2">DANFSe 100% no Navegador</h3>
+              <h3 className="text-xl font-bold text-white mb-2">DANFSe no Navegador via WASM</h3>
               <p className="text-slate-400 text-sm leading-relaxed">
                 Geração ultrarrápida de PDF para NFS-e padrão nacional via WebAssembly. Zero envio de XML para nuvem: total privacidade e velocidade instantânea.
               </p>
@@ -477,7 +477,7 @@ export default function SitePublico() {
               Tecnologia e Automação Contábil &copy; {new Date().getFullYear()} — Todos os direitos reservados.
             </p>
             <p className="text-[11px] text-slate-400 mt-1 font-mono">
-              Domínio Oficial: <a href="https://makerpixeltech.com.br" className="text-emerald-400 hover:underline">makerpixeltech.com.br</a> • Santa Catarina - Brasil
+              Domínio: <a href="https://makerpixeltech.com.br" className="text-emerald-400 hover:underline">makerpixeltech.com.br</a> • Santa Catarina - Brasil
             </p>
           </div>
 

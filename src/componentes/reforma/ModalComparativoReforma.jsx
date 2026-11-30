@@ -52,7 +52,7 @@ export default function ModalComparativoReforma({ aberta, aoFechar, item }) {
     <Janela
       aberta={aberta}
       aoFechar={aoFechar}
-      titulo="Conferência Lado a Lado: Destacado × Oficial"
+      titulo="Conferência Lado a Lado: Destacado × Calculado"
       largura="max-w-[820px]"
       rodape={
         <div className="flex items-center justify-between w-full">
@@ -136,8 +136,8 @@ export default function ModalComparativoReforma({ aberta, aoFechar, item }) {
           {/* Coluna 2: Cálculo Oficial RTC */}
           <div className="rounded-lg border border-brand/40 bg-brand-soft/20 p-3.5 space-y-3">
             <div className="flex items-center justify-between border-b border-brand/30 pb-2">
-              <strong className="text-[13.5px] text-brand">Cálculo Oficial (Motor RTC / LC 214)</strong>
-              <span className="text-[11.5px] rounded bg-brand-soft px-2 py-0.5 text-brand font-medium">Oficial</span>
+              <strong className="text-[13.5px] text-brand">Cálculo de Referência (Motor RTC / LC 214)</strong>
+              <span className="text-[11.5px] rounded bg-brand-soft px-2 py-0.5 text-brand font-medium">RTC</span>
             </div>
 
             <div className="space-y-2 text-[12.5px]">

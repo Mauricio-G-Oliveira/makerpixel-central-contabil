@@ -269,7 +269,7 @@ function gerarPdfDanfseNativo(dados) {
   } else {
     add("BT /F2 8 Tf 35 106 Td (Emissao conforme periodo de transicao da LC 214/2025. Documento emitido por ME ou EPP sob o Simples Nacional ou regime regular.) Tj ET");
   }
-  add("BT /F2 7 Tf 35 88 Td (Gerado no navegador via Central Contabil MakerPixel - Processamento 100% Client-Side via WebAssembly) Tj ET");
+  add("BT /F2 7 Tf 35 88 Td (Gerado no navegador via Central Contabil MakerPixel - Processamento Client-Side via WebAssembly) Tj ET");
   add("BT /F2 7 Tf 35 76 Td (Este documento e uma representacao grafica auxiliar e nao substitui o XML assinado da NFS-e.) Tj ET");
 
   const streamContent = linhasTexto.join("\n");
@@ -371,7 +371,7 @@ export async function inicializarDanfseWasm() {
 
 /**
  * Gera o DANFSe em formato PDF para um XML de NFS-e.
- * Executa 100% no navegador sem que os dados saiam do computador.
+ * Executa no navegador sem que os dados saiam do computador.
  */
 export async function gerarDanfse({ xml, stc = 0, canhoto = true, nomeArquivo = "danfse.pdf" }) {
   if (!xml || !xml.trim()) {

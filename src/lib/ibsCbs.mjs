@@ -897,7 +897,7 @@ export function gerarPainelContinuaDemo(anoMes = "2026-02") {
       status: "ONLINE",
       ambiente: "Nuvem",
       dataAtualizacao: "2026-02-15",
-      mensagem: "Calculadora RTC oficial conectada"
+      mensagem: "Calculadora RTC da Receita Federal conectada"
     },
     limitePlano: {
       utilizado: 287,

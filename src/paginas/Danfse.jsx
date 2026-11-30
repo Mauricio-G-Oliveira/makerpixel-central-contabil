@@ -255,7 +255,7 @@ export default function Danfse() {
           <div className="flex items-center gap-2">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-credit animate-pulse" />
             <h1 className="text-[16px] font-semibold text-ink">
-              Gerador de DANFSe (WebAssembly Oficial da Receita Federal)
+              Gerador de DANFSe (WebAssembly no Navegador)
             </h1>
             <span className="rounded bg-brand-soft px-2 py-0.5 text-[11.5px] font-semibold text-brand">
               WASM Client-Side

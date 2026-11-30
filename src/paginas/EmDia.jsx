@@ -294,9 +294,6 @@ export default function EmDia() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-ink">Em Dia</h1>
-            <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-brand-soft text-brand">
-              v4.0 Produção
-            </span>
           </div>
           <p className="text-sm text-muted mt-1">
             Gestão diária de obrigações: o que cada empresa precisa este mês, quem cuida e o que já foi feito.

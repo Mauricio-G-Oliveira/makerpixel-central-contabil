@@ -19,7 +19,7 @@ No ecossistema Central Contábil, a calculadora executa desacoplada em container
 2. Verifique na aba **Releases** ou nas **Tags** o identificador da nova versão estável (exemplo: `v1.2.0` ou commit hash específico).
 
 ### Etapa 2: Atualizar o Argumento de Versão no Dockerfile
-No arquivo [`infra/calculadora-rtc/Dockerfile`](file:///Users/mauricio/Desktop/gestao%20financeira/infra/calculadora-rtc/Dockerfile):
+No arquivo `infra/calculadora-rtc/Dockerfile`:
 ```dockerfile
 # Atualize para a tag ou commit desejado
 ARG RTC_GIT_REF=v1.2.0

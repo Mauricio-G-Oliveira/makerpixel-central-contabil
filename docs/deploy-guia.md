@@ -1,6 +1,6 @@
 # Guia de Deploy e Produção — Central Contábil v4.0.0 (MakerPixel)
 
-Consulte o documento completo em [makerpixel-gestao-api/docs/deploy-guia.md](file:///Users/mauricio/Desktop/gestao%20financeira/makerpixel-gestao-api/docs/deploy-guia.md) para detalhes de Render, Supabase, segredos e infraestrutura da API.
+Consulte o documento completo em [makerpixel-gestao-api/docs/deploy-guia.md](../../makerpixel-gestao-api/docs/deploy-guia.md) para detalhes de Render, Supabase, segredos e infraestrutura da API.
 
 ---
 

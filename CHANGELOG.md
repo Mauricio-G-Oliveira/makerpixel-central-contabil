@@ -4,6 +4,30 @@ Todas as modificações e melhorias relevantes da plataforma são registradas ne
 
 ---
 
+## [4.1.2] - 2026-11-30
+
+### 🚀 Central Contábil v4.1.2: Ajustes Finais Pré-Deploy, Login Real e Transparência
+
+#### Fase 1 — Login Real via API REST
+- **Autenticação Real com JWT:** Chamada a `POST /api/auth/login` com e-mail e senha quando `CONFIG.modoDemo === false`, armazenando token JWT e dados do usuário retornado.
+- **Perfil e Módulos da API:** Permissões e módulos liberados obtidos dinamicamente da API em vez de lista fixa em memória.
+- **Tratamento de Erros:** Exibição de "E-mail ou senha incorretos." para HTTP 401 e "Não consegui falar com o servidor." em falhas de conexão.
+- **Validação de Sessão (`/api/auth/me`):** Validação periódica do token; redirecionamento imediato para `#/login` e limpeza de sessão ao expirar ou retornar 401.
+- **Interceptors no `apiClient.mjs`:** Envio automático de `Authorization: Bearer <token>` em todas as requisições autenticadas.
+- **Compatibilidade:** Modo de demonstração (`VITE_MODO_DEMO=true`) 100% preservado para navegação sem backend.
+- **Suíte de Testes:** 5 novos testes automatizados cobrindo login real, erros 401, falta de conexão, token expirado e login em modo demo (totalizando 102 testes passando).
+
+#### Fase 3 — Textos Honestos e Sem Promessas Exageradas
+- **Calculadora da Receita Federal:** Atualização de textos para deixar explícito o uso da "calculadora da Receita Federal (serviço público em piloto)" conforme a LC 214/2025, removendo termos como "calculadora oficial".
+- **DANFSe via WASM:** Ajuste de "DANFSe 100% no Navegador" para "DANFSe no Navegador via WASM".
+- **Remoção de Badges e Termos:** Remoção do badge "v4.0 Produção" no módulo Em Dia e revisão geral de promessas de "oficial" ou "100%" em todo o front.
+
+#### Fase 4 — Documentação e Status do Produto
+- **Status da Integração SIEG:** Atualizado para "Em preparação" em alinhamento com a homologação técnica.
+- **Links Relativos:** Remoção de links absolutos `file:///` na documentação em favor de links relativos navegáveis no GitHub.
+
+---
+
 ## [4.1.1] - 2026-11-26
 
 ### 🛡️ Central Contábil v4.1.1: Correções Pré-Deploy & Publicação Demo GitHub Pages

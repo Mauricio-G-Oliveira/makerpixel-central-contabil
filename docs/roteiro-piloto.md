@@ -1,6 +1,6 @@
 # Roteiro de Teste de Ponta a Ponta — Piloto Central Contábil v4.0.0
 
-Consulte o documento completo em [makerpixel-gestao-api/docs/roteiro-piloto.md](file:///Users/mauricio/Desktop/gestao%20financeira/makerpixel-gestao-api/docs/roteiro-piloto.md).
+Consulte o documento completo em [makerpixel-gestao-api/docs/roteiro-piloto.md](../../makerpixel-gestao-api/docs/roteiro-piloto.md).
 
 ## Resumo dos 6 Passos de Validação do Piloto:
 1. **Criar Escritório de Teste:** no menu Admin MakerPixel, configurando plano e 30 dias de teste.

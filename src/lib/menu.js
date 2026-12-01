@@ -52,6 +52,13 @@ export function montarMenu(pode = () => true, ehAdmin = false) {
     });
   }
 
+  secoes.push({
+    titulo: "Suporte",
+    itens: [
+      { id: "ajuda", label: "Ajuda", para: "/ajuda", icone: "ajuda" }
+    ]
+  });
+
   return secoes;
 }
 

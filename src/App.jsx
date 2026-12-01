@@ -11,6 +11,7 @@ import Danfse from "./paginas/Danfse.jsx";
 import XmlExcel from "./paginas/XmlExcel.jsx";
 import SitePublico from "./paginas/SitePublico.jsx";
 import AdminMakerPixel from "./paginas/AdminMakerPixel.jsx";
+import Ajuda from "./paginas/Ajuda.jsx";
 import { AvisosProvider } from "./componentes/Avisos.jsx";
 import AvisoAtualizacao from "./componentes/AvisoAtualizacao.jsx";
 import ModuloNaoContratado from "./componentes/ModuloNaoContratado.jsx";
@@ -54,6 +55,7 @@ export default function App() {
               <Route path="danfse" element={<SoModulo modulo="danfse"><Danfse /></SoModulo>} />
               <Route path="xml-excel" element={<SoModulo modulo="xml-excel"><XmlExcel /></SoModulo>} />
               <Route path="em-dia" element={<SoModulo modulo="em-dia"><EmDia /></SoModulo>} />
+              <Route path="ajuda" element={<Ajuda />} />
               <Route path="usuarios" element={<SoAdmin><Usuarios /></SoAdmin>} />
               <Route path="admin-makerpixel" element={<AdminMakerPixel />} />
               <Route path="*" element={<Navigate to="/" replace />} />

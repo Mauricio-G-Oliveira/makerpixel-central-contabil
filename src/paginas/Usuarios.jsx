@@ -3,6 +3,7 @@ import { AuthCore } from "../lib/authService.js";
 import { useAuth } from "../lib/auth.jsx";
 import { useAvisos } from "../componentes/Avisos.jsx";
 import Janela from "../componentes/Janela.jsx";
+import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
 import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
 
@@ -278,7 +279,10 @@ export default function Usuarios() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-line pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Usuários da Equipe</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">Usuários da Equipe</h1>
+            <BotaoAjuda categoria="conta-lgpd" titulo="Ajuda sobre usuários, conta e LGPD" />
+          </div>
           <p className="text-sm text-muted">Controle de acessos e permissões por módulo da Central Contábil.</p>
         </div>
         <button

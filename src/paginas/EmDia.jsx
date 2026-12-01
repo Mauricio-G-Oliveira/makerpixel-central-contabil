@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Icone from "../componentes/Icone.jsx";
+import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
 import { Selo } from "../componentes/contabil/ui.jsx";
 import Janela from "../componentes/Janela.jsx";
 import { useAvisos } from "../componentes/Avisos.jsx";
@@ -294,6 +295,7 @@ export default function EmDia() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-ink">Em Dia</h1>
+            <BotaoAjuda categoria="em-dia" titulo="Ajuda sobre o Em Dia" />
           </div>
           <p className="text-sm text-muted mt-1">
             Gestão diária de obrigações: o que cada empresa precisa este mês, quem cuida e o que já foi feito.

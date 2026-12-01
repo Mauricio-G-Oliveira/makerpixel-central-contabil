@@ -20,6 +20,8 @@ import ModalUploadCertificado from "../componentes/notasync/ModalUploadCertifica
 import ModalImportarEmpresasCsv from "../componentes/notasync/ModalImportarEmpresasCsv.jsx";
 import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
+import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
+import { mapaAjudaErroSef } from "../lib/ajuda/faq.js";
 
 const STORAGE_KEY_NOTASYNC = "notasync:documentos_v3";
 const STORAGE_KEY_EXECUCOES = "notasync:execucoes_v3";
@@ -327,7 +329,7 @@ export default function NotaSync() {
       const min = Math.ceil(checagem.segundosRestantes / 60);
       aviso(
         `[HTTP 429 - Aguarde] A SEF/SC exige intervalo regulamentar. Próxima busca permitida em ${min} minuto(s).`,
-        "aviso"
+        { tipo: "aviso", ajudaId: "erro-656-limite" }
       );
       return;
     }
@@ -353,10 +355,22 @@ export default function NotaSync() {
               : e
           )
         );
-        aviso(resp.motivo || `Busca concluída para ${empresa.razaoSocial || empresa.nome}.`);
+        const ajudaId = mapaAjudaErroSef(resp.cstat);
+        aviso(
+          resp.motivo || `Busca concluída para ${empresa.razaoSocial || empresa.nome}.`,
+          ajudaId ? { ajudaId } : undefined
+        );
         carregarDadosApi();
       } catch (err) {
-        aviso(err.message || "Erro ao consultar SEF/SC.", "aviso");
+        const msg = err.message || "Erro ao consultar SEF/SC.";
+        const ajudaId = /656|657|110|429/.test(msg)
+          ? "erro-656-limite"
+          : /8002/.test(msg)
+            ? "sat-vinculo-pendente"
+            : /vencid|expirad|280|281|284/i.test(msg)
+              ? "cert-vencimento"
+              : null;
+        aviso(msg, { tipo: "aviso", ajudaId });
       } finally {
         setBuscandoCnpj("");
       }
@@ -378,7 +392,7 @@ export default function NotaSync() {
         );
         aviso(
           `SEF/SC Retorno 8002: O contador não está vinculado ao CNPJ ${empresa.cnpj} no SAT da SEF/SC. Aguardando 24h.`,
-          "aviso"
+          { tipo: "aviso", ajudaId: "sat-vinculo-pendente" }
         );
       } else {
         // Sucesso 118
@@ -485,6 +499,7 @@ export default function NotaSync() {
             <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-brand-soft text-brand">
               SEF/SC Direto
             </span>
+            <BotaoAjuda categoria="notasync" titulo="Ajuda sobre o NotaSync" />
           </div>
           <p className="text-sm text-muted mt-1">
             Robô na nuvem de busca automatizada de NFC-e (modelo 65) via Secretaria da Fazenda de SC para contadores.
@@ -617,7 +632,12 @@ export default function NotaSync() {
               cStat 8002
             </span>
           </div>
-          <span className="text-xs text-muted mt-1">Pendente de vínculo do contador</span>
+          <div className="flex items-center justify-between mt-1">
+            <span className="text-xs text-muted">Pendente de vínculo do contador</span>
+            <Link to="/ajuda#sat-vinculo-pendente" className="text-xs font-semibold text-brand hover:underline whitespace-nowrap">
+              Como resolver
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -879,9 +899,14 @@ export default function NotaSync() {
 
                       <td className="py-3 px-4 text-center">
                         {eh8002 ? (
-                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-                            cStat 8002 (Sem Vínculo SAT)
-                          </span>
+                          <div className="inline-flex flex-col items-center gap-0.5">
+                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                              cStat 8002 (Sem Vínculo SAT)
+                            </span>
+                            <Link to="/ajuda#sat-vinculo-pendente" className="text-[11px] font-semibold text-brand hover:underline">
+                              Como resolver
+                            </Link>
+                          </div>
                         ) : (
                           <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40">
                             Sincronizado
@@ -893,9 +918,14 @@ export default function NotaSync() {
                         {checagem.podeConsultar ? (
                           <span className="text-emerald-600 font-medium">Disponível agora</span>
                         ) : (
-                          <span className="text-amber-600">
-                            Aguardar {Math.ceil(checagem.segundosRestantes / 60)} min
-                          </span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="text-amber-600">
+                              Aguardar {Math.ceil(checagem.segundosRestantes / 60)} min
+                            </span>
+                            <Link to="/ajuda#erro-656-limite" className="text-[11px] font-semibold text-brand hover:underline">
+                              Como resolver
+                            </Link>
+                          </div>
                         )}
                       </td>
 
@@ -964,6 +994,7 @@ export default function NotaSync() {
             {execucoes.map((ex) => {
               const trad = traduzirErroSef(ex.cStat, ex.xMotivo);
               const eh8002 = ex.cStat === 8002;
+              const ajudaId = mapaAjudaErroSef(ex.cStat);
               return (
                 <div
                   key={ex.id}
@@ -994,14 +1025,26 @@ export default function NotaSync() {
                     </div>
 
                     <div
-                      className={`p-2.5 rounded-lg ${
+                      className={`p-2.5 rounded-lg flex flex-col justify-between gap-2 ${
                         eh8002
                           ? "bg-amber-100/70 dark:bg-amber-900/40 text-amber-900 dark:text-amber-100 font-semibold"
                           : "bg-surface-2 text-ink-2"
                       }`}
                     >
-                      <span className="font-semibold uppercase tracking-wider block mb-1">Ação Sugerida:</span>
-                      <p>{trad.acao}</p>
+                      <div>
+                        <span className="font-semibold uppercase tracking-wider block mb-1">Ação Sugerida:</span>
+                        <p>{trad.acao}</p>
+                      </div>
+                      {ajudaId && (
+                        <div>
+                          <Link
+                            to={`/ajuda#${ajudaId}`}
+                            className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-brand underline underline-offset-2"
+                          >
+                            Como resolver →
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

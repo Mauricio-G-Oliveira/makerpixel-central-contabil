@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
 import {
   CSTS,
   brl,
@@ -494,6 +495,7 @@ export default function IbsCbs() {
             <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-semibold text-brand border border-line">
               {versaoRtc}
             </span>
+            <BotaoAjuda categoria="auditor-ibs-cbs" titulo="Ajuda sobre o Auditor IBS/CBS" />
           </div>
           <p className="text-muted leading-relaxed text-[12.5px]">
             Em 2026 as alíquotas de IBS/CBS são de teste (fase de transição da LC 214/2025); esta conferência serve para auditar cadastros de produtos e parametrizações tributárias antes do início da cobrança definitiva.

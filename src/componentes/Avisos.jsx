@@ -17,8 +17,15 @@ export function AvisosProvider({ children }) {
 
   const aviso = useCallback((texto, opcoes = {}) => {
     clearTimeout(tempo.current);
-    setFaixa({ texto, desfazer: opcoes.desfazer || null, chave: Date.now() });
-    tempo.current = setTimeout(() => setFaixa(null), opcoes.desfazer ? 7000 : 3200);
+    const opts = typeof opcoes === "string" ? { tipo: opcoes } : (opcoes || {});
+    setFaixa({
+      texto,
+      desfazer: opts.desfazer || null,
+      ajudaId: opts.ajudaId || null,
+      chave: Date.now()
+    });
+    const duracao = opts.desfazer || opts.ajudaId ? 7000 : 3200;
+    tempo.current = setTimeout(() => setFaixa(null), duracao);
   }, []);
   const confirmar = useCallback((p) => new Promise((ok) => setPergunta(Object.assign({}, p, { ok }))), []);
   const responder = (sim) => { if (pergunta) pergunta.ok(sim); setPergunta(null); };
@@ -39,6 +46,15 @@ export function AvisosProvider({ children }) {
           className="fixed left-1/2 -translate-x-1/2 bottom-6 z-[60] flex items-center gap-4 rounded-xl bg-ink text-surface pl-[18px] pr-3.5 py-3 shadow-pop text-[14px] max-w-[calc(100vw-32px)]">
           <Icone nome="ok" className="text-brand-fill" />
           <span>{faixa.texto}</span>
+          {faixa.ajudaId && (
+            <a
+              href={`#/ajuda#${faixa.ajudaId}`}
+              onClick={() => setFaixa(null)}
+              className="font-semibold text-brand-fill underline underline-offset-2 px-1 py-1 whitespace-nowrap"
+            >
+              Como resolver
+            </a>
+          )}
           {faixa.desfazer && <button type="button" className="font-semibold text-brand-fill px-1 py-1.5" onClick={() => { faixa.desfazer(); setFaixa(null); }}>Desfazer</button>}
         </div>
       )}

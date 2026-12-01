@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import Janela from "../Janela.jsx";
 import { validarUploadCertificadoA1 } from "../../lib/notasync.mjs";
 import { apiClient } from "../../lib/apiClient.mjs";
@@ -131,7 +132,14 @@ export default function ModalUploadCertificado({ aberta, aoFechar, onSalvarCerti
           </label>
         </div>
 
-        {erro && <p className="text-debit text-xs font-semibold">{erro}</p>}
+        {erro && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <p className="text-debit font-semibold">{erro}</p>
+            <Link to="/ajuda#erro-certificado-invalido" onClick={aoFechar} className="text-brand font-semibold underline whitespace-nowrap">
+              Como resolver
+            </Link>
+          </div>
+        )}
       </div>
     </Janela>
   );

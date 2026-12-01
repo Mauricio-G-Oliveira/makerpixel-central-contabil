@@ -146,17 +146,32 @@ function FormUsuario({ editando, aoSalvar, aoFechar, aberta }) {
 export default function Usuarios() {
   const { usuario: euMesmo, auth } = useAuth();
   const { aviso } = useAvisos();
-  const [lista, setLista] = useState([
-    {
-      id: "usr-admin",
-      nome: euMesmo?.nome || "Maurício",
-      email: euMesmo?.email || AuthCore.ADMIN_EMAIL,
-      perfil: "admin",
-      ativo: true,
-      areas: AuthCore.IDS_AREAS,
-      ultimoAcesso: new Date().toISOString()
-    }
-  ]);
+  const [lista, setLista] = useState(() => {
+    try {
+      const salvo = localStorage.getItem("mp:usuarios");
+      if (salvo) {
+        const parsed = JSON.parse(salvo);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return [
+      {
+        id: "usr-admin",
+        nome: euMesmo?.nome || "Maurício",
+        email: euMesmo?.email || AuthCore.ADMIN_EMAIL,
+        perfil: "admin",
+        ativo: true,
+        areas: AuthCore.IDS_AREAS,
+        ultimoAcesso: new Date().toISOString()
+      }
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("mp:usuarios", JSON.stringify(lista));
+    } catch (e) {}
+  }, [lista]);
   const [form, setForm] = useState({ aberta: false, editando: null });
   const [senhaNova, setSenhaNova] = useState(null);
   const [exportandoLgpd, setExportandoLgpd] = useState(false);

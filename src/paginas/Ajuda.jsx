@@ -2,12 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import Icone from "../componentes/Icone.jsx";
 import { CATEGORIAS_FAQ, FAQ, buscarFaq } from "../lib/ajuda/faq.js";
+import { definirChecklistForcado, isChecklistForcado } from "../lib/ajuda/primeirosPassos.js";
 import { CONFIG } from "../lib/config.js";
 import { Suporte } from "../lib/suporte.js";
 import { useAuth } from "../lib/auth.jsx";
+import { useAvisos } from "../componentes/Avisos.jsx";
 
 export default function Ajuda() {
   const { usuario } = useAuth();
+  const { aviso } = useAvisos();
+  const ehAdmin = Boolean(usuario && (usuario.perfil === "admin" || usuario.perfil === "ADMIN_PRODUTO"));
+  const [checklistForcado, setChecklistForcado] = useState(() => isChecklistForcado());
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const categoriaUrl = searchParams.get("categoria") || "";
@@ -67,6 +72,12 @@ export default function Ajuda() {
       else novo.add(id);
       return novo;
     });
+  };
+
+  const reexibirPrimeirosPassos = () => {
+    definirChecklistForcado(true);
+    setChecklistForcado(true);
+    aviso("Checklist \"Primeiros passos\" ativado para aparecer de novo na tela Início.");
   };
 
   const cfgSuporte = (CONFIG && CONFIG.suporte) || {};
@@ -250,6 +261,34 @@ export default function Ajuda() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Opção para reexibir o checklist Primeiros passos no Início (apenas admin) */}
+      {ehAdmin && (
+        <div className="cartao p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <strong className="text-xs font-semibold text-ink block">
+              Checklist "Primeiros passos" da tela Início
+            </strong>
+            <p className="text-xs text-muted">
+              Quando todas as etapas são concluídas, o cartão some do Início. Se quiser revisar, você pode reexibir aqui.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={reexibirPrimeirosPassos}
+              className="btn-contorno btn-sm text-xs"
+            >
+              {checklistForcado ? "Checklist visível no Início" : "Mostrar de novo"}
+            </button>
+            {checklistForcado && (
+              <Link to="/" className="text-xs font-semibold text-brand hover:underline whitespace-nowrap">
+                Ir para o Início →
+              </Link>
+            )}
+          </div>
         </div>
       )}
 

@@ -3,16 +3,41 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth.jsx";
 import Icone from "../componentes/Icone.jsx";
 import { escritorioAtivo, obterConsumoPlano, podeUsarModulo } from "../lib/multiEscritorio.mjs";
+import {
+  carregarEstadoChecklist,
+  calcularChecklistPrimeirosPassos,
+  definirChecklistForcado,
+  deveExibirChecklist,
+  isChecklistForcado,
+  lerEstadoLocalPrimeirosPassos
+} from "../lib/ajuda/primeirosPassos.js";
 
 export default function Inicio() {
   const { usuario, pode } = useAuth();
   const [versaoEsc, setVersaoEsc] = useState(0);
+  const ehAdmin = Boolean(usuario && (usuario.perfil === "admin" || usuario.perfil === "ADMIN_PRODUTO"));
+  const [checklist, setChecklist] = useState(() => calcularChecklistPrimeirosPassos(lerEstadoLocalPrimeirosPassos()));
+  const [forcarChecklist, setForcarChecklist] = useState(() => isChecklistForcado());
 
   useEffect(() => {
     const f = () => setVersaoEsc((v) => v + 1);
     window.addEventListener("makerpixel:escritorio_mudou", f);
     return () => window.removeEventListener("makerpixel:escritorio_mudou", f);
   }, []);
+
+  useEffect(() => {
+    if (!ehAdmin) return;
+    let ativo = true;
+    carregarEstadoChecklist().then((res) => {
+      if (ativo) setChecklist(res);
+    });
+    return () => { ativo = false; };
+  }, [ehAdmin, versaoEsc]);
+
+  const mostrarChecklist = ehAdmin && deveExibirChecklist({
+    tudoFeito: checklist.tudoFeito,
+    forcarMostrar: forcarChecklist
+  });
 
   const esc = useMemo(() => escritorioAtivo(), [versaoEsc]);
   const consumo = useMemo(() => obterConsumoPlano(esc), [esc]);
@@ -86,6 +111,74 @@ export default function Inicio() {
           </Link>
         </div>
       </div>
+
+      {/* Checklist "Primeiros passos" para Admin do Escritório */}
+      {mostrarChecklist && (
+        <section className="cartao p-5 border-brand/30 bg-brand-soft/15 space-y-4" aria-label="Primeiros passos">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-ink">Primeiros passos do escritório</h2>
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-brand-soft text-brand">
+                  {checklist.concluidos} de {checklist.total} concluídos
+                </span>
+              </div>
+              <p className="text-xs text-muted mt-0.5">
+                Acompanhe as etapas iniciais de ativação. Os itens marcam sozinhos conforme você configura o sistema.
+              </p>
+            </div>
+            {checklist.tudoFeito && (
+              <button
+                type="button"
+                onClick={() => {
+                  definirChecklistForcado(false);
+                  setForcarChecklist(false);
+                }}
+                className="btn-fantasma btn-sm text-xs self-start sm:self-center"
+              >
+                Ocultar
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {checklist.itens.map((passo, idx) => (
+              <div
+                key={passo.id}
+                className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 transition-colors ${
+                  passo.concluido
+                    ? "bg-surface/80 border-credit/40"
+                    : "bg-surface border-line"
+                }`}
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span
+                    className={`w-6 h-6 rounded-full text-xs font-bold inline-flex items-center justify-center shrink-0 mt-0.5 ${
+                      passo.concluido
+                        ? "bg-ok-soft text-credit"
+                        : "bg-surface-2 text-muted border border-line"
+                    }`}
+                  >
+                    {passo.concluido ? "✓" : idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <strong className={`block text-sm ${passo.concluido ? "text-ink" : "text-ink"}`}>
+                      {passo.titulo}
+                    </strong>
+                    <p className="text-xs text-muted mt-0.5 leading-snug">{passo.descricao}</p>
+                  </div>
+                </div>
+                <Link
+                  to={passo.rota}
+                  className="text-xs font-semibold text-brand hover:underline whitespace-nowrap shrink-0 mt-0.5"
+                >
+                  {passo.labelLink} →
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Cartões de Consumo do Plano */}
       {consumo && (

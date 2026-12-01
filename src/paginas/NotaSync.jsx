@@ -204,6 +204,12 @@ export default function NotaSync() {
     } catch (e) {}
   }, [empresas]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem("notasync:tem_certificado_v3", certificado ? "1" : "0");
+    } catch (e) {}
+  }, [certificado]);
+
   // Métricas para cards do topo
   const metricas = useMemo(() => {
     let totalQtd = 0;

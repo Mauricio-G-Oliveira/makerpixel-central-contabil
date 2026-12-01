@@ -52,19 +52,39 @@ describe("authService — Fase 1: Login de verdade e validação de token", () =
     clear: () => storage.clear()
   };
 
-  test("1. Modo demo: faz login mock sem chamar a API", async () => {
+  test("1. Modo demo: recusa senha qualquer e exige credencial válida sem chamar a API", async () => {
     let apiChamada = false;
     global.fetch = async () => {
       apiChamada = true;
       throw new Error("Não deveria chamar API em modo demo");
     };
 
-    const usuario = await AuthCore.fazerLogin("demo@makerpixel.com", "senha123", { modoDemo: true });
+    // Qualquer senha errada deve ser recusada mesmo em modo demo
+    await assert.rejects(
+      async () => {
+        await AuthCore.fazerLogin("mauricio", "qualquer_senha", { modoDemo: true });
+      },
+      (err) => {
+        assert.equal(err.message, "E-mail ou senha incorretos.");
+        return true;
+      }
+    );
+
+    const bytes = new TextEncoder().encode("SenhaDemoTeste2026");
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    const hashTeste = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+
+    const usuario = await AuthCore.fazerLogin("mauricio", "SenhaDemoTeste2026", {
+      modoDemo: true,
+      demoSenhaHash: hashTeste
+    });
     assert.equal(apiChamada, false);
     assert.equal(usuario.nome, "Maurício");
     assert.equal(usuario.perfil, "admin");
     assert.deepEqual(usuario.areas, AuthCore.IDS_AREAS);
-    assert.equal(AuthCore.obterSessao().email, "demo@makerpixel.com");
+    assert.equal(AuthCore.obterSessao().email, AuthCore.ADMIN_EMAIL);
   });
 
   test("2. Login OK: POST /api/auth/login guarda JWT e usa perfil e áreas da API", async () => {

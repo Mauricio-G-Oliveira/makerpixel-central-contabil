@@ -7,6 +7,23 @@ import { CONFIG } from "./config.js";
 export const ADMIN_EMAIL = "mauriciogoulart.deoliveira37@gmail.com";
 export const CHAVE_SESSAO = "gf.sessao";
 export const CHAVE_TOKEN = "mp_auth_token";
+const DEMO_SENHA_HASH = "624440e6ccd91743298ec1398ac2fd588dfb8c8358bed78a36d61edaa2f42aab";
+
+async function hashSha256Hex(texto) {
+  const bytes = new TextEncoder().encode(String(texto || ""));
+  const buf = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function normalizarEmailLogin(email) {
+  const l = String(email || "").trim().toLowerCase();
+  if (l === "mauricio" || l === "maurício" || l === "admin" || l === "administrador") {
+    return ADMIN_EMAIL;
+  }
+  return l;
+}
 
 export const AREAS = [
   { id: "notasync", nome: "Notas Fiscais (NotaSync)", detalhe: "Buscador de DF-e e SEF/SC para contadores" },
@@ -88,12 +105,23 @@ export function limparSessao() {
 }
 
 export async function fazerLogin(email, senha, config = CONFIG) {
+  const emailResolvido = normalizarEmailLogin(email);
+  const senhaStr = String(senha || "");
+
   if (config && config.modoDemo) {
+    const emailEsperado = normalizarEmailLogin(config.demoEmail || ADMIN_EMAIL);
+    const hashEsperado = String(config.demoSenhaHash || DEMO_SENHA_HASH).toLowerCase();
+    const hashInformado = senhaStr ? await hashSha256Hex(senhaStr) : "";
+
+    if (!emailResolvido || emailResolvido !== emailEsperado || hashInformado !== hashEsperado) {
+      throw new Error("E-mail ou senha incorretos.");
+    }
+
     const usuarioMock = {
       id: "usr-admin",
       usuarioId: "usr-admin",
       nome: "Maurício",
-      email: email || ADMIN_EMAIL,
+      email: emailResolvido,
       perfil: "admin",
       ativo: true,
       areas: IDS_AREAS,
@@ -104,12 +132,16 @@ export async function fazerLogin(email, senha, config = CONFIG) {
   }
 
   const baseUrl = (config?.apiUrl || CONFIG.apiUrl || "").replace(/\/+$/, "");
+  if (!baseUrl) {
+    throw new Error("Não consegui falar com o servidor.");
+  }
+
   let res;
   try {
     res = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: String(email || "").trim(), senha: String(senha || "") })
+      body: JSON.stringify({ email: emailResolvido, senha: senhaStr })
     });
   } catch (err) {
     throw new Error("Não consegui falar com o servidor.");

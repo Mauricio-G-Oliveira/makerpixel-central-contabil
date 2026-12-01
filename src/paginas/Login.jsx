@@ -225,7 +225,7 @@ export default function Login() {
           <input ref={arquivo} type="file" accept=".json,application/json" hidden onChange={importar} />
           <div className="mt-8 pt-4 border-t border-line flex flex-col gap-2 text-xs text-muted">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-ink-2">Central Contábil v3</span>
+              <span className="font-medium text-ink-2">Central Contábil v4.1.4</span>
               <button type="button" onClick={limparCache} className="text-brand hover:underline font-medium">Forçar atualização do app</button>
             </div>
             <div className="text-center pt-2">

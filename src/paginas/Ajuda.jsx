@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import Icone from "../componentes/Icone.jsx";
-import { CATEGORIAS_FAQ, FAQ, buscarFaq } from "../lib/ajuda/faq.js";
+import { CATEGORIAS_FAQ, FAQ, buscarFaq, resolverItemPorHash } from "../lib/ajuda/faq.js";
+import { perguntar } from "../lib/ajuda/assistente.js";
 import { definirChecklistForcado, isChecklistForcado } from "../lib/ajuda/primeirosPassos.js";
 import { CONFIG } from "../lib/config.js";
 import { Suporte } from "../lib/suporte.js";
@@ -17,44 +18,45 @@ export default function Ajuda() {
   const location = useLocation();
   const categoriaUrl = searchParams.get("categoria") || "";
 
+  const itemInicialHash = resolverItemPorHash(location.hash);
   const [termo, setTermo] = useState("");
-  const [categoria, setCategoria] = useState(categoriaUrl);
-  const [abertas, setAbertas] = useState(() => new Set());
+  const [categoria, setCategoria] = useState(itemInicialHash ? "" : categoriaUrl);
+  const [abertas, setAbertas] = useState(() => new Set(itemInicialHash ? [itemInicialHash.id] : []));
   const itemRefs = useRef({});
 
   // Sincroniza filtro quando muda ?categoria= na URL
   useEffect(() => {
-    setCategoria(categoriaUrl);
-  }, [categoriaUrl]);
+    if (!location.hash) setCategoria(categoriaUrl);
+  }, [categoriaUrl, location.hash]);
 
   // Quando há hash (#id) na URL, garante exibição do item, abre o acordeão e rola até ele
   useEffect(() => {
-    const hashId = (location.hash || "").replace(/^#/, "").trim();
-    if (!hashId) return;
-
-    const existe = FAQ.find((item) => item.id === hashId);
+    const existe = resolverItemPorHash(location.hash);
     if (!existe) return;
 
     setCategoria("");
     setTermo("");
     setAbertas((prev) => {
       const novo = new Set(prev);
-      novo.add(hashId);
+      novo.add(existe.id);
       return novo;
     });
 
     setTimeout(() => {
-      const el = itemRefs.current[hashId];
+      const el = itemRefs.current[existe.id];
       if (el && typeof el.scrollIntoView === "function") {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }, 60);
   }, [location.hash]);
 
-  const resultados = useMemo(
-    () => buscarFaq({ itens: FAQ, categoria, termo }),
-    [categoria, termo]
-  );
+  const temBusca = termo.trim().length > 0;
+  const resultados = useMemo(() => {
+    if (temBusca) {
+      return perguntar(termo, categoria ? [categoria] : null, 7);
+    }
+    return buscarFaq({ itens: FAQ, categoria, termo: "" });
+  }, [temBusca, categoria, termo]);
 
   const selecionarCategoria = (catId) => {
     setCategoria(catId);
@@ -120,17 +122,17 @@ export default function Ajuda() {
           </span>
         </div>
 
-        {/* Barra de Busca */}
+        {/* Barra de Busca ("Pergunte do seu jeito") */}
         <div className="relative">
           <label htmlFor="faq-busca" className="sr-only">
-            Buscar na Central de Ajuda
+            Pergunte do seu jeito na Central de Ajuda
           </label>
           <input
             id="faq-busca"
             type="search"
             value={termo}
             onChange={(e) => setTermo(e.target.value)}
-            placeholder="Digite sua dúvida (ex.: certificado, 8002, csv, ibs, senha, lgpd)..."
+            placeholder="Pergunte do seu jeito. Ex.: por que minha empresa está pendente de vínculo?"
             className="w-full h-11 px-4 rounded-xl border border-line-strong bg-surface text-ink text-sm focus:outline-none focus:border-brand"
           />
           {termo && (
@@ -178,14 +180,14 @@ export default function Ajuda() {
         </div>
       </div>
 
-      {/* Lista de Perguntas em Acordeão */}
+      {/* Resultados da Busca Livre ou Lista por Categoria */}
       {resultados.length === 0 ? (
         <div className="cartao p-8 text-center space-y-3">
           <p className="text-sm font-semibold text-ink">
             Nenhuma pergunta encontrada para essa busca.
           </p>
           <p className="text-xs text-muted">
-            Tente usar palavras mais simples ou limpe o filtro de categoria.
+            Tente usar palavras mais simples, outro jeito de perguntar ou limpe o filtro de categoria.
           </p>
           <button
             type="button"
@@ -197,6 +199,116 @@ export default function Ajuda() {
           >
             Mostrar todas as perguntas
           </button>
+        </div>
+      ) : temBusca ? (
+        <div className="space-y-5">
+          {/* Resposta mais provável (aberta no topo) */}
+          {(() => {
+            const melhor = resultados[0];
+            return (
+              <section
+                id={melhor.id}
+                ref={(el) => {
+                  itemRefs.current[melhor.id] = el;
+                }}
+                aria-label="Resposta mais provável"
+                className="cartao p-5 border-brand/50 bg-brand-soft/15 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand">
+                    Resposta mais provável
+                  </span>
+                  <span className="inline-block text-[11px] font-semibold text-brand bg-brand-soft px-2.5 py-0.5 rounded-full">
+                    {nomeCategoria(melhor.categoria)}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-ink leading-snug">
+                  {melhor.pergunta}
+                </h3>
+                <p className="text-[14px] leading-relaxed text-ink-2 whitespace-pre-line">
+                  {melhor.resposta}
+                </p>
+                {melhor.telaRelacionada && (
+                  <div className="pt-1">
+                    <Link
+                      to={melhor.telaRelacionada.rota}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+                    >
+                      <span>{melhor.telaRelacionada.label || "Ir para a tela"}</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
+
+          {/* Outras parecidas em acordeão */}
+          {resultados.length > 1 && (
+            <section className="space-y-2.5" aria-label="Outras parecidas">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted px-1">
+                Outras parecidas ({resultados.length - 1})
+              </h3>
+              {resultados.slice(1).map((item) => {
+                const aberta = abertas.has(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    id={item.id}
+                    ref={(el) => {
+                      itemRefs.current[item.id] = el;
+                    }}
+                    className="cartao overflow-hidden transition-colors"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={aberta}
+                      aria-controls={`faq-resp-${item.id}`}
+                      onClick={() => alternarItem(item.id)}
+                      className="w-full px-5 py-4 text-left flex items-start justify-between gap-4 hover:bg-surface-2/50 transition-colors"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <span className="inline-block text-[11px] font-semibold text-brand bg-brand-soft px-2 py-0.5 rounded-full">
+                          {nomeCategoria(item.categoria)}
+                        </span>
+                        <h4 className="text-[15px] font-semibold text-ink leading-snug">
+                          {item.pergunta}
+                        </h4>
+                      </div>
+                      <Icone
+                        nome="seta"
+                        className={`w-5 h-5 text-muted shrink-0 mt-1 transition-transform ${
+                          aberta ? "rotate-180 text-brand" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {aberta && (
+                      <div
+                        id={`faq-resp-${item.id}`}
+                        className="px-5 pb-4 pt-1 border-t border-line/60 bg-surface-2/30 space-y-3"
+                      >
+                        <p className="text-[14px] leading-relaxed text-ink-2 whitespace-pre-line">
+                          {item.resposta}
+                        </p>
+                        {item.telaRelacionada && (
+                          <div className="pt-1">
+                            <Link
+                              to={item.telaRelacionada.rota}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+                            >
+                              <span>{item.telaRelacionada.label || "Ir para a tela"}</span>
+                              <span aria-hidden="true">→</span>
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+          )}
         </div>
       ) : (
         <div className="space-y-2.5">

@@ -397,3 +397,15 @@ export function mapaAjudaErroSef(cStat) {
   if (cod === 117) return "erro-empresa-sem-notas";
   return null;
 }
+
+/**
+ * Resolve o item da FAQ correspondente a um hash (#id ou /ajuda#id).
+ */
+export function resolverItemPorHash(hash, itens = FAQ) {
+  const bruto = String(hash || "").trim();
+  if (!bruto) return null;
+  const idxHash = bruto.lastIndexOf("#");
+  const id = (idxHash >= 0 ? bruto.slice(idxHash + 1) : bruto).trim();
+  if (!id) return null;
+  return itens.find((item) => item.id === id) || null;
+}

@@ -1,11 +1,11 @@
-# Central Contábil v4.1.2 — by MakerPixel Tech
+# Central Contábil v4.1.4 — by MakerPixel Tech
 
 [![Demonstração Online](https://img.shields.io/badge/Demo-GitHub%20Pages-0284c7?style=for-the-badge&logo=github)](https://mauricio-g-oliveira.github.io/makerpixel-central-contabil/)
 [![Domínio Oficial](https://img.shields.io/badge/Site-makerpixeltech.com.br-059669?style=for-the-badge)](https://makerpixeltech.com.br)
 [![Aplicação Produção](https://img.shields.io/badge/App-app.makerpixeltech.com.br-blue?style=for-the-badge)](https://app.makerpixeltech.com.br)
 [![Backend API](https://img.shields.io/badge/API-Java%2021%20%2F%20Spring%20Boot%203-emerald?style=for-the-badge&logo=springboot)](https://github.com/Mauricio-G-Oliveira/makerpixel-gestao-api)
 [![PostgreSQL & Supabase](https://img.shields.io/badge/Database-PostgreSQL%20%2B%20RLS-336791?style=for-the-badge&logo=postgresql)](https://github.com/Mauricio-G-Oliveira/makerpixel-gestao-api)
-[![Testes Automatizados](https://img.shields.io/badge/Testes-102%20Passando%20(100%25)-10b981?style=for-the-badge&logo=nodedotjs)](https://github.com/Mauricio-G-Oliveira/makerpixel-central-contabil)
+[![Testes Automatizados](https://img.shields.io/badge/Testes-110%20Passando%20(100%25)-10b981?style=for-the-badge&logo=nodedotjs)](https://github.com/Mauricio-G-Oliveira/makerpixel-central-contabil)
 [![PWA](https://img.shields.io/badge/PWA-Instalável%20e%20Offline--First-6366f1?style=for-the-badge)](https://mauricio-g-oliveira.github.io/makerpixel-central-contabil/)
 
 > **Plataforma SaaS enxuta para escritórios contábeis e pilotos reais**: busca contínua de DF-e na SEF/SC sem intermediadores (NotaSync), integração com SIEG (NF-e/CT-e), auditoria contínua da Reforma Tributária (IBS/CBS - LC 214/2025), gerador de DANFSe WASM no navegador, conversor universal de XML para Excel, gestão diária de tarefas (Em Dia) e garantias completas de privacidade LGPD.

@@ -4,6 +4,28 @@ Todas as modificações e melhorias relevantes da plataforma são registradas ne
 
 ---
 
+## [4.1.4] - 2026-12-01
+
+### 📚 Central Contábil v4.1.4: Central de Ajuda (FAQ), Assistente Offline BM25 & Segurança no Login
+
+#### Fase 1 & 2 — Página Ajuda e 37 Perguntas sem Jargão
+- **Rota `/ajuda` e Menu Lateral:** Acessível para todos os usuários autenticados com ícone de interrogação.
+- **Conteúdo Estruturado (`src/lib/ajuda/faq.js`):** 37 perguntas e respostas em linguagem simples em 8 categorias (*Primeiros passos*, *Certificado e segurança*, *NotaSync (NFC-e)*, *Erros e avisos*, *Auditor IBS/CBS*, *Em Dia*, *Conta, usuários e LGPD*, *Planos e suporte*), sem promessas absolutas.
+- **Contato e Planos Dinâmicos:** Limites lidos diretamente de `PLANOS_PADRAO` e contato de WhatsApp lido de `CONFIG.suporte`.
+
+#### Fase 3 & 3B — Ajuda Contextual & "Pergunte do seu jeito" (BM25 Offline)
+- **Botão `?` nos Cabeçalhos:** NotaSync, Auditor IBS/CBS, Em Dia e Usuários abrem a Ajuda filtrada diretamente para a categoria da tela.
+- **Links "Como resolver" (`/ajuda#id`):** Presentes em avisos e cartões de vínculo pendente no SAT (`cStat 8002`), limites de consultas (`656`/`657`/`110`/`429`) e certificados vencidos/inválidos (`280`/`281`/`284`).
+- **Assistente Offline (`src/lib/ajuda/assistente.js`):** Ranking BM25 (`k1=1,2`, `b=0,75`, pesos `pergunta ×3`, `palavras ×2`, `resposta ×1`), raiz simples em português, sinônimos contábeis, distância de edição (`<=1` para erros de digitação) e cartões *"Resposta mais provável"* + *"Outras parecidas"*.
+
+#### Fase 4 — Checklist "Primeiros passos" no Início
+- **Ativação Guiada para Admins:** Acompanha 4 etapas (*Certificado enviado*, *Empresas importadas*, *Primeira busca concluída*, *Equipe cadastrada*) pelo estado real, some ao concluir tudo e oferece opção *"Mostrar de novo"* na Ajuda.
+
+#### Segurança no Login
+- **Validação Estrita de Senha:** Remoção do aceite irrestrito de qualquer senha no modo demonstração/offline (validação por hash SHA-256) e exigência explícita de `VITE_API_URL` em produção.
+
+---
+
 ## [4.1.2] - 2026-11-30
 
 ### 🚀 Central Contábil v4.1.2: Ajustes Finais Pré-Deploy, Login Real e Transparência

@@ -6,7 +6,6 @@ import {
   pct,
   calcular,
   conferir,
-  csv,
   itemManual,
   lerReferencia,
   lerXml,
@@ -19,6 +18,21 @@ import {
   exportarDivergenciasCsv,
   CLASSIFICACOES_REFORMA
 } from "../lib/ibsCbs.mjs";
+import {
+  compararComReceita,
+  contextoNota,
+  lerResultado,
+  montarOperacao,
+  simularOperacaoLocal,
+  calcularBaseUnificada,
+  textoVersao
+} from "../lib/receitaRtc.mjs";
+import {
+  RECEITA_NO_SERVIDOR,
+  calcularNaReceita,
+  calcularBaseUnificadaNaReceita,
+  versaoReceita
+} from "../lib/receitaServidor.js";
 import { carregarXlsx, carregarJsZip } from "../lib/leitores.js";
 import { useAvisos } from "../componentes/Avisos.jsx";
 import { Campo, Selo } from "../componentes/contabil/ui.jsx";
@@ -35,11 +49,16 @@ const CHAVE_NOTASYNC_EMPRESAS = "notasync:empresas_v3";
 
 export default function IbsCbs() {
   const { aviso } = useAvisos();
-  const [aba, setAba] = useState("continua"); // continua | conferencia | consulta | calc | ref | lotes | sieg
+  const [aba, setAba] = useState("continua"); // continua | receita | conferencia | consulta | calc | ref | lotes | sieg
   const [empresaContinuaAtiva, setEmpresaContinuaAtiva] = useState(null);
 
   // Versão da Calculadora RTC da Receita Federal
-  const [versaoRtc, setVersaoRtc] = useState("Calculadora RTC v1.4.2 (Transição 2026)");
+  const [versaoRtc, setVersaoRtc] = useState(() =>
+    CONFIG.modoDemo
+      ? "Simulação local LC 214/2025 (Modo Demonstração)"
+      : "Consultando Calculadora RTC..."
+  );
+  const [versaoObj, setVersaoObj] = useState(null);
   const [loteAtualId, setLoteAtualId] = useState(null);
 
   // Origem dos dados na conferência: "notasync" ou "upload"
@@ -47,12 +66,14 @@ export default function IbsCbs() {
   const [empresaSelecionada, setEmpresaSelecionada] = useState("");
   const [competenciaSelecionada, setCompetenciaSelecionada] = useState("");
 
-  // Estado dos itens auditados
+  // Estado dos itens auditados + contexto XML / resultado Receita por documento
   const [itensAuditados, setItensAuditados] = useState(() => {
-    // Inicia com sementes de demonstração representativas da LC 214/2025
     const demo = gerarLoteReformaDemo();
     return demo.map((it) => auditarItemReforma(it, null));
   });
+  const [contextosXml, setContextosXml] = useState({});
+  const [receitaResultados, setReceitaResultados] = useState({});
+  const [conferindoReceita, setConferindoReceita] = useState(false);
 
   const [arquivosProcessados, setArquivosProcessados] = useState([]);
   const [arrastando, setArrastando] = useState(false);
@@ -93,14 +114,15 @@ export default function IbsCbs() {
   useEffect(() => {
     if (CONFIG.modoDemo) return;
     let cancelado = false;
-    apiClient
-      .get("/api/v1/reforma/versao")
+    versaoReceita()
       .then((v) => {
-        if (!cancelado && v?.versaoCalculadora) {
-          setVersaoRtc(`Calculadora RTC v${v.versaoCalculadora} (${v.ambiente || "Nuvem"})`);
-        }
+        if (cancelado || !v) return;
+        setVersaoObj(v);
+        setVersaoRtc(textoVersao(v) || "Calculadora RTC conectada");
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelado) setVersaoRtc("Calculadora RTC da Receita indisponível no momento");
+      });
 
     apiClient
       .get("/api/v1/reforma/conferir/lotes")
@@ -281,6 +303,7 @@ export default function IbsCbs() {
 
     setCarregando(true);
     const novosItens = [];
+    const novosContextos = {};
     const logs = [];
 
     try {
@@ -297,6 +320,7 @@ export default function IbsCbs() {
                 const res = lerXml(texto, zipEntry.name);
                 if (res.itens && res.itens.length > 0) {
                   countXml++;
+                  novosContextos[zipEntry.name] = contextoNota(texto);
                   novosItens.push(...res.itens);
                 }
               }
@@ -310,6 +334,7 @@ export default function IbsCbs() {
             const texto = await f.text();
             const res = lerXml(texto, f.name);
             if (res.itens && res.itens.length > 0) {
+              novosContextos[f.name] = contextoNota(texto);
               novosItens.push(...res.itens);
               logs.push({ nome: f.name, ok: true, texto: `${res.itens.length} item(ns) lidos` });
             } else {
@@ -324,6 +349,8 @@ export default function IbsCbs() {
       if (novosItens.length > 0) {
         const auditados = novosItens.map((it) => auditarItemReforma(it, referencia?.itens));
         setItensAuditados(auditados);
+        setContextosXml((prev) => ({ ...prev, ...novosContextos }));
+        setReceitaResultados({});
         setArquivosProcessados(logs);
         aviso(`Auditoria concluída: ${auditados.length} item(ns) processados.`);
       } else {
@@ -341,9 +368,96 @@ export default function IbsCbs() {
   function carregarDemo() {
     const demo = gerarLoteReformaDemo();
     const aud = demo.map((it) => auditarItemReforma(it, referencia?.itens));
+    const ctxDemo = {};
+    demo.forEach((it) => {
+      ctxDemo[it.doc] = {
+        chave: it.chaveNfe || "",
+        dhEmi: it.dataEmissao || "2026-02-15",
+        modelo: it.doc.startsWith("NFC") ? "65" : "55",
+        municipio: "4218707",
+        uf: "SC"
+      };
+    });
     setItensAuditados(aud);
+    setContextosXml(ctxDemo);
+    setReceitaResultados({});
     setArquivosProcessados([{ nome: "Lote Demonstração (Cenários 2026)", ok: true, texto: "6 itens com múltiplos cenários" }]);
     aviso("Lote de demonstração da Reforma Tributária carregado.");
+  }
+
+  // Conferência direta com as regras da Calculadora RTC da Receita Federal
+  async function conferirLoteComReceita() {
+    if (!itensAuditados.length) return;
+    setConferindoReceita(true);
+    try {
+      const porDoc = new Map();
+      itensAuditados.forEach((r) => {
+        if (!porDoc.has(r.doc)) porDoc.set(r.doc, []);
+        porDoc.get(r.doc).push(r);
+      });
+
+      const novosRes = {};
+      let docsConferidos = 0;
+      let falhas = 0;
+
+      for (const [doc, lista] of porDoc) {
+        const ctx = contextosXml[doc] || {
+          dhEmi: lista[0]?.dataEmissao || "2026-06-01",
+          municipio: "4218707",
+          uf: "SC",
+          modelo: "55",
+          chave: lista[0]?.chaveNfe || doc
+        };
+
+        const itensNormalizados = lista.map((r) => ({
+          ...r,
+          cst: r.cst ?? (r.cstInformado !== "—" ? r.cstInformado : ""),
+          cClassTrib: r.cClassTrib ?? (r.cClassTribInformado !== "—" ? r.cClassTribInformado : ""),
+          vCbs: r.vCbs ?? r.cbsDestacada,
+          vIbsUf: r.vIbsUf ?? r.ibsUfDestacado,
+          vIbsMun: r.vIbsMun ?? r.ibsMunDestacado,
+          found: r.classificacao !== "SEM_GRUPO_IBSCBS" && r.found !== false
+        }));
+
+        const m = montarOperacao(itensNormalizados, ctx, ctx.chave || doc);
+        const marcarSem = (msg) => {
+          itensNormalizados.forEach((r) => {
+            novosRes[r.doc + "#" + r.nItem] = { nivel: "sem", msgs: [msg] };
+          });
+        };
+        if (m.erro || !m.operacao) {
+          marcarSem(m.erro || "Nota sem campos mínimos para envio à Calculadora RTC.");
+          continue;
+        }
+
+        try {
+          const roc = RECEITA_NO_SERVIDOR
+            ? await calcularNaReceita(m.operacao)
+            : simularOperacaoLocal(m.operacao, referencia?.itens);
+          const mapa = lerResultado(roc);
+          docsConferidos++;
+          itensNormalizados.forEach((r) => {
+            const n = Number(r.nItem);
+            const fora = m.fora.find((f) => f.nItem === n);
+            novosRes[r.doc + "#" + r.nItem] = fora
+              ? { nivel: "sem", msgs: [fora.motivo] }
+              : Object.assign(compararComReceita(r, mapa[n]), { calc: mapa[n] });
+          });
+        } catch (err) {
+          falhas++;
+          marcarSem(err.message || "Falha ao calcular nota na Calculadora RTC.");
+        }
+      }
+
+      setReceitaResultados(novosRes);
+      aviso(
+        RECEITA_NO_SERVIDOR
+          ? `${docsConferidos} documento(s) conferido(s) na Calculadora RTC` + (falhas ? ` (${falhas} falha(s))` : ".")
+          : `${docsConferidos} documento(s) simulado(s) localmente pelas regras da LC 214/2025 (modo demonstração).`
+      );
+    } finally {
+      setConferindoReceita(false);
+    }
   }
 
   // Salvar lote no histórico
@@ -508,6 +622,7 @@ export default function IbsCbs() {
         {[
           ["continua", "Auditoria Contínua (Diária)"],
           ["conferencia", "Conferência Manual (Lote / Upload)"],
+          ["receita", "Calculadora da Receita (RTC)"],
           ["consulta", "Consulta Reforma (cClassTrib & NCM)"],
           ["calc", "Calculadora Avulsa"],
           ["ref", "Tabela CST (SVRS)"],
@@ -766,6 +881,15 @@ export default function IbsCbs() {
               />
               <button
                 type="button"
+                className="btn-contorno btn-sm text-[12.5px]"
+                onClick={conferirLoteComReceita}
+                disabled={!itensAuditados.length || conferindoReceita}
+                title="Aplica as regras da Calculadora RTC da Receita Federal (Regime Regular) aos itens deste lote"
+              >
+                {conferindoReceita ? "Conferindo na RTC..." : "Conferir na Receita (RTC)"}
+              </button>
+              <button
+                type="button"
                 className="btn-primario btn-sm text-[12.5px]"
                 onClick={baixarPlanilhaDivergencias}
                 disabled={!itensAuditados.length}
@@ -784,7 +908,7 @@ export default function IbsCbs() {
               <button
                 type="button"
                 className="btn-fantasma btn-sm text-[12.5px] text-muted hover:text-debit"
-                onClick={() => { setItensAuditados([]); setArquivosProcessados([]); }}
+                onClick={() => { setItensAuditados([]); setArquivosProcessados([]); setReceitaResultados({}); }}
               >
                 Limpar
               </button>
@@ -812,6 +936,7 @@ export default function IbsCbs() {
                       <th className="px-3 py-2.5 text-right font-semibold">IBS (Dest × Calc)</th>
                       <th className="px-3 py-2.5 text-right font-semibold">Dif. (R$)</th>
                       <th className="px-3 py-2.5 text-left font-semibold">Diagnóstico</th>
+                      <th className="px-3 py-2.5 text-left font-semibold">Receita RTC</th>
                       <th className="px-3 py-2.5 text-center font-semibold">Ação</th>
                     </tr>
                   </thead>
@@ -822,6 +947,14 @@ export default function IbsCbs() {
                         label: it.classificacao,
                         selo: "pendente"
                       };
+                      const rec = receitaResultados[it.doc + "#" + it.nItem];
+                      const seloRec = rec
+                        ? rec.nivel === "ok"
+                          ? ["ok", "Confere"]
+                          : rec.nivel === "erro"
+                            ? ["erro", "Diverge"]
+                            : ["pendente", "Não calculado"]
+                        : null;
                       return (
                         <tr
                           key={idx}
@@ -859,6 +992,9 @@ export default function IbsCbs() {
                           <td className="px-3 py-2 whitespace-nowrap">
                             <Selo tipo={clas.selo}>{clas.label}</Selo>
                           </td>
+                          <td className="px-3 py-2 whitespace-nowrap" title={rec?.msgs?.join(" | ") || ""}>
+                            {seloRec ? <Selo tipo={seloRec[0]}>{seloRec[1]}</Selo> : <span className="text-muted">—</span>}
+                          </td>
                           <td className="px-3 py-2 text-center" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
@@ -882,6 +1018,9 @@ export default function IbsCbs() {
           )}
         </div>
       )}
+
+      {/* ABA 1B: CALCULADORA RTC DA RECEITA FEDERAL */}
+      {aba === "receita" && <CalculadoraReceita versaoObj={versaoObj} refTabela={referencia?.itens} />}
 
       {/* ABA 2: CONSULTA REFORMA (cClassTrib, CST, NCM e Alíquotas da LC 214) */}
       {aba === "consulta" && <ConsultaReforma />}
@@ -1224,3 +1363,357 @@ function HistoricoLotes({ lotes, onCarregarLote, onExcluirLote }) {
     </div>
   );
 }
+
+// ------------------------------------------------------------ Subcomponente Calculadora RTC da Receita Federal
+function CalculadoraReceita({ versaoObj, refTabela }) {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [modo, setModo] = useState("regime"); // regime | base
+  const [f, setF] = useState({
+    data: hoje,
+    municipio: "4218707",
+    uf: "SC",
+    ncm: "84713012",
+    nbs: "",
+    cst: "000",
+    cClassTrib: "000001",
+    base: "1000,00",
+    quantidade: "1",
+    aliqCbs: "8,80",
+    aliqIbsUf: "0,05",
+    aliqIbsMun: "0,05"
+  });
+  const [res, setRes] = useState(null);
+  const [erro, setErro] = useState("");
+  const [simulacaoLocal, setSimulacaoLocal] = useState(false);
+  const [calculando, setCalculando] = useState(false);
+
+  // Estado da Base de Cálculo Unificada (NF-e / NFC-e)
+  const [bu, setBu] = useState({
+    anoFatoGerador: "2027",
+    vProd: "1000,00",
+    vFrete: "50,00",
+    vSeg: "20,00",
+    vOutro: "10,00",
+    vDesc: "50,00",
+    vIS: "30,00",
+    vPIS: "9,25",
+    vCOFINS: "46,25",
+    vICMS: "180,00",
+    vFCP: "10,00"
+  });
+  const [resBu, setResBu] = useState(null);
+
+  const ano = Number((f.data || "2026").slice(0, 4)) || 2026;
+  const parseDec = (v) => {
+    const t = String(v || "").trim().replace(/\s|R\$/g, "");
+    if (!t) return null;
+    const n = parseFloat(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+    return Number.isNaN(n) ? null : n;
+  };
+
+  const campo = (obj, setObj, k, rot, ph, dica, extra) => (
+    <Campo rotulo={rot} id={"cr-" + k}>
+      <input
+        id={"cr-" + k}
+        value={obj[k]}
+        placeholder={ph}
+        onChange={(e) => setObj({ ...obj, [k]: e.target.value })}
+        {...(extra || {})}
+      />
+      {dica && <span className="block mt-1 text-[11.5px] text-muted">{dica}</span>}
+    </Campo>
+  );
+
+  async function calcularItemReceita(ev) {
+    ev.preventDefault();
+    setErro("");
+    setRes(null);
+    setSimulacaoLocal(false);
+
+    if (!/^\d{3}$/.test(f.cst.trim())) {
+      setErro("CST tem 3 dígitos. Ex.: 000 (integral), 200 (redução), 400 (isenção).");
+      return;
+    }
+    if (!/^\d{6}$/.test(f.cClassTrib.trim())) {
+      setErro("cClassTrib tem 6 dígitos. Ex.: 000001, 200003, 200028.");
+      return;
+    }
+    const baseNum = parseDec(f.base);
+    if (!(baseNum > 0)) {
+      setErro("Informe a base de cálculo maior que zero. Ex.: 1000,00.");
+      return;
+    }
+
+    let aliquotasNominais = null;
+    if (ano >= 2027) {
+      const cbs = parseDec(f.aliqCbs);
+      const ibsUf = parseDec(f.aliqIbsUf);
+      const ibsMun = parseDec(f.aliqIbsMun);
+      if (cbs === null || ibsUf === null || ibsMun === null) {
+        setErro("A partir de 2027 a Receita exige as alíquotas nominais de CBS, IBS Estadual e IBS Municipal.");
+        return;
+      }
+      aliquotasNominais = { cbs, ibsEstadual: ibsUf, ibsMunicipal: ibsMun };
+    }
+
+    const m = montarOperacao(
+      [
+        {
+          nItem: 1,
+          found: true,
+          cst: f.cst.trim(),
+          cClassTrib: f.cClassTrib.trim(),
+          ncm: f.ncm,
+          nbs: f.nbs,
+          bc: baseNum,
+          qCom: parseDec(f.quantidade) || 1,
+          aliquotasNominais
+        }
+      ],
+      {
+        dhEmi: f.data,
+        municipio: f.municipio,
+        uf: f.uf.toUpperCase(),
+        modelo: "55",
+        aliquotasNominais
+      },
+      "calculadora-avulsa"
+    );
+
+    if (m.erro || !m.operacao) {
+      setErro(m.erro || (m.fora[0] && m.fora[0].motivo) || "Confira os campos informados.");
+      return;
+    }
+
+    setCalculando(true);
+    try {
+      let roc;
+      if (RECEITA_NO_SERVIDOR) {
+        roc = await calcularNaReceita(m.operacao);
+      } else {
+        let ref = refTabela;
+        if (!ref) {
+          try {
+            const mod = await import("../lib/ibsLc214.json");
+            const tab = mod.default || mod;
+            ref = lerReferencia([tab.cabecalho].concat(tab.linhas)).itens;
+          } catch (e) {
+            ref = null;
+          }
+        }
+        roc = simularOperacaoLocal(m.operacao, ref);
+        setSimulacaoLocal(true);
+      }
+      const itemRes = lerResultado(roc)[1] || null;
+      if (itemRes && itemRes.estadoItem === "INCONSISTENCIA_ENTRADA" && itemRes.erros?.length) {
+        setErro(itemRes.erros.map((e) => [e.code, e.detail || e.title].filter(Boolean).join(": ")).join(" · "));
+      } else {
+        setRes(itemRes);
+      }
+    } catch (e) {
+      setErro(e.message || "Falha ao calcular operação.");
+    } finally {
+      setCalculando(false);
+    }
+  }
+
+  async function calcularBaseUnificadaSubmit(ev) {
+    ev.preventDefault();
+    const payload = {
+      anoFatoGerador: Number(bu.anoFatoGerador) || 2026,
+      tipoDocumento: 55,
+      natureza: "bem",
+      vProd: parseDec(bu.vProd) || 0,
+      vFrete: parseDec(bu.vFrete) || 0,
+      vSeg: parseDec(bu.vSeg) || 0,
+      vOutro: parseDec(bu.vOutro) || 0,
+      vDesc: parseDec(bu.vDesc) || 0,
+      vIS: parseDec(bu.vIS) || 0,
+      vPIS: parseDec(bu.vPIS) || 0,
+      vCOFINS: parseDec(bu.vCOFINS) || 0,
+      vICMS: parseDec(bu.vICMS) || 0,
+      vFCP: parseDec(bu.vFCP) || 0
+    };
+    if (RECEITA_NO_SERVIDOR) {
+      try {
+        setResBu(await calcularBaseUnificadaNaReceita(payload));
+        return;
+      } catch (e) {
+        /* fallback local */
+      }
+    }
+    setResBu(calcularBaseUnificada(payload));
+  }
+
+  const efet = (red, p) => pct(red ? red.pAliqEfet : p);
+
+  return (
+    <div className="space-y-4">
+      <div className="inline-flex flex-wrap rounded-lg border border-line bg-surface p-0.5">
+        <button
+          type="button"
+          onClick={() => setModo("regime")}
+          className={"rounded-md px-3 py-1.5 text-[13px] " + (modo === "regime" ? "bg-brand-soft text-brand font-semibold" : "text-ink-2")}
+        >
+          Regime Regular (IBS / CBS / gRed)
+        </button>
+        <button
+          type="button"
+          onClick={() => setModo("base")}
+          className={"rounded-md px-3 py-1.5 text-[13px] " + (modo === "base" ? "bg-brand-soft text-brand font-semibold" : "text-ink-2")}
+        >
+          Base de Cálculo Unificada (RG / IS / Simples Nacional)
+        </button>
+      </div>
+
+      {modo === "regime" ? (
+        <section className="cartao p-5 space-y-4 max-w-[920px]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[16px] font-semibold text-ink">Calculadora RTC — Regime Regular (Regras Receita Federal)</h2>
+              <p className="text-[12.5px] text-muted mt-0.5">
+                {RECEITA_NO_SERVIDOR
+                  ? `Conectada à Calculadora RTC (serviço em piloto${versaoObj ? " · " + textoVersao(versaoObj) : ""}).`
+                  : "Modo demonstração: executa simulação local com as regras abertas da LC 214/2025 e esquema ROC da Receita Federal."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                ["Integral (000/000001)", "84713012", "", "000", "000001"],
+                ["Cesta Básica (200/200003)", "10063021", "", "200", "200003"],
+                ["Educação NBS (200/200028)", "", "122011200", "200", "200028"],
+                ["Medicamento (200/200032)", "30049069", "", "200", "200032"]
+              ].map(([rot, ncm, nbs, cst, ct]) => (
+                <button
+                  key={rot}
+                  type="button"
+                  className="btn-fantasma btn-sm text-[11.5px] border border-line"
+                  onClick={() => setF({ ...f, ncm, nbs, cst, cClassTrib: ct })}
+                >
+                  {rot}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form onSubmit={calcularItemReceita} className="space-y-4">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {campo(f, setF, "data", "Data do fato gerador", "", ano >= 2027 ? "2027+: exige alíquotas nominais." : "2026: usa alíquotas de referência.", { type: "date" })}
+              {campo(f, setF, "municipio", "Município (código IBGE)", "4218707", "7 dígitos (Tubarão = 4218707).", { inputMode: "numeric", maxLength: 7 })}
+              {campo(f, setF, "uf", "UF", "SC", "Sigla do estado.", { maxLength: 2 })}
+              {campo(f, setF, "ncm", "NCM (bens)", "84713012", "8 dígitos sem pontos.", { inputMode: "numeric", maxLength: 10 })}
+              {campo(f, setF, "nbs", "NBS (serviços, opcional)", "", "Use NCM para bens ou NBS para serviços.", { inputMode: "numeric", maxLength: 10 })}
+              {campo(f, setF, "cst", "CST (3 dígitos)", "000", "Ex.: 000, 200, 400, 410.", { inputMode: "numeric", maxLength: 3 })}
+              {campo(f, setF, "cClassTrib", "cClassTrib (6 dígitos)", "000001", "Ex.: 000001, 200003, 200028.", { inputMode: "numeric", maxLength: 6 })}
+              {campo(f, setF, "base", "Base de cálculo (R$)", "1000,00", "Valor da BC.", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(f, setF, "quantidade", "Quantidade", "1", "Padrão 1.", { inputMode: "decimal" })}
+              {ano >= 2027 && (
+                <>
+                  {campo(f, setF, "aliqCbs", "Alíquota nominal CBS (%)", "8,80", "Obrigatória a partir de 2027.", { inputMode: "decimal", className: "text-right tabular-nums" })}
+                  {campo(f, setF, "aliqIbsUf", "Alíquota nominal IBS-UF (%)", "0,05", "Alíquota estadual simulada.", { inputMode: "decimal", className: "text-right tabular-nums" })}
+                  {campo(f, setF, "aliqIbsMun", "Alíquota nominal IBS-Mun (%)", "0,05", "Alíquota municipal simulada.", { inputMode: "decimal", className: "text-right tabular-nums" })}
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted">
+              <span>Referência aberta: Portaria Cotec nº 342/2026 (`ReceitaFederal/calculadora-rtc-regime-regular`).</span>
+              <button type="submit" className="btn-primario btn-sm" disabled={calculando}>
+                {calculando ? "Calculando..." : RECEITA_NO_SERVIDOR ? "Calcular na Receita (RTC)" : "Simular Regra da Receita"}
+              </button>
+            </div>
+          </form>
+
+          {erro && <p className="rounded-lg px-3 py-2 text-[13px] bg-debit-soft text-debit">✕ {erro}</p>}
+
+          {res && res.semGrupo && (
+            <p className="rounded-lg px-3 py-2 text-[13px] bg-surface-2">
+              Sem tributação IBS/CBS para este CST/cClassTrib (CST {res.cst || "—"} · cClassTrib {res.cClassTrib || "—"}).
+            </p>
+          )}
+
+          {res && !res.semGrupo && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {[
+                  ["IBS-UF", res.vIbsUf, efet(res.redUf, res.pIbsUf)],
+                  ["IBS-Município", res.vIbsMun, efet(res.redMun, res.pIbsMun)],
+                  ["IBS total", res.vIbs, ""],
+                  ["CBS", res.vCbs, efet(res.redCbs, res.pCbs)],
+                  ["IBS + CBS", (res.vIbs || 0) + (res.vCbs || 0), ""]
+                ].map(([n, v, p], i) => (
+                  <div key={n} className={"rounded-lg border px-3 py-2 " + (i === 4 ? "border-brand-fill bg-brand-soft" : "border-line bg-surface-2")}>
+                    <div className="text-[12px] text-muted">{n}{p ? " · " + p : ""}</div>
+                    <div className="text-[16px] font-semibold tabular-nums text-ink">R$ {brl(v)}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[12.5px] text-ink-2">
+                Base de cálculo: <b>R$ {brl(res.vBC)}</b> · CST <b>{res.cst || f.cst}</b> · cClassTrib <b>{res.cClassTrib || f.cClassTrib}</b>
+                {res.redCbs?.pRedAliq ? ` · gRed: redução ${pct(res.redCbs.pRedAliq)}` : ""}
+                {simulacaoLocal ? " · simulação local offline (modo demonstração)" : res.simulado ? " · cálculo simulado" : ""}
+              </p>
+              {res.memoria && res.memoria.length > 0 && (
+                <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-[12px] text-ink-2 space-y-0.5">
+                  <strong className="block text-[12px] text-muted mb-1">Memória de cálculo</strong>
+                  {res.memoria.map((t, i) => <div key={i}>{t}</div>)}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      ) : (
+        <section className="cartao p-5 space-y-4 max-w-[920px]">
+          <div>
+            <h2 className="text-[16px] font-semibold text-ink">Base de Cálculo Unificada (Regime Geral, IS e Simples Nacional)</h2>
+            <p className="text-[12.5px] text-muted mt-0.5">
+              Aplica a vigência de tributos por ano (`PIS/COFINS` deduzem apenas em 2026 e são ignorados a partir de 2027), gerando as bases `baseRG`, `baseIS` e `baseSN`.
+            </p>
+          </div>
+
+          <form onSubmit={calcularBaseUnificadaSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {campo(bu, setBu, "anoFatoGerador", "Ano do fato gerador", "2027", "2026 ou 2027+.", { inputMode: "numeric", maxLength: 4 })}
+              {campo(bu, setBu, "vProd", "Produtos / Serviços (vProd)", "1000,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vFrete", "Frete (vFrete)", "50,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vSeg", "Seguro (vSeg)", "20,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vOutro", "Outras despesas (vOutro)", "10,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vDesc", "Descontos (vDesc)", "50,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vIS", "Imposto Seletivo (vIS)", "30,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vPIS", "PIS (vPIS)", "9,25", "Válido somente em 2026.", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vCOFINS", "COFINS (vCOFINS)", "46,25", "Válido somente em 2026.", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vICMS", "ICMS (vICMS)", "180,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+              {campo(bu, setBu, "vFCP", "FCP (vFCP)", "10,00", "", { inputMode: "decimal", className: "text-right tabular-nums" })}
+            </div>
+            <div className="flex justify-end">
+              <button type="submit" className="btn-primario btn-sm">Calcular Bases Unificadas</button>
+            </div>
+          </form>
+
+          {resBu && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {[
+                  ["Base Regime Geral (baseRG)", resBu.baseRG],
+                  ["Base Imposto Seletivo (baseIS)", resBu.baseIS],
+                  ["Base Simples Nacional (baseSN)", resBu.baseSN]
+                ].map(([label, val]) => (
+                  <div key={label} className="rounded-lg border border-line bg-surface-2 px-3.5 py-2.5">
+                    <div className="text-[12px] text-muted">{label}</div>
+                    <div className="text-[17px] font-semibold tabular-nums text-ink">R$ {brl(val)}</div>
+                  </div>
+                ))}
+              </div>
+              {resBu.avisos && resBu.avisos.length > 0 && (
+                <div className="rounded-lg border border-warn/40 bg-warn-soft/30 px-3 py-2 text-[12px] text-warn space-y-0.5">
+                  {resBu.avisos.map((av, idx) => <div key={idx}>! {av}</div>)}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+

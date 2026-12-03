@@ -138,7 +138,10 @@ export function referenciaDoNcm(ref, ncm) {
 export function conferir(row, ref) {
   const msgs = [];
   const add = (nivel, texto) => msgs.push({ nivel, texto });
-  if (!row.found) { add("erro", "Grupo IBS/CBS não encontrado neste item: verifique se o XML já contempla a NT 2025.002."); return { nivel: "erro", msgs }; }
+  if (!row.found) {
+    add("erro", "Grupo IBS/CBS não encontrado neste item: verifique se o XML já contempla a NT 2025.002.");
+    return { nivel: "erro", msgs, campos: camposDoItem(row, ref) };
+  }
   if (!row.cst) add("erro", "CST do IBS/CBS ausente.");
   if (!row.cClassTrib) add("atencao", "cClassTrib ausente: necessário para identificar o enquadramento exato na LC 214/2025.");
   if (row.bc === null) add("atencao", "Base de cálculo (vBC) não informada: pode ser esperado para CSTs sem incidência (ex.: 400, 830).");
@@ -177,7 +180,72 @@ export function conferir(row, ref) {
     }
   }
   if (!msgs.length) add("ok", "Valores e alíquotas consistentes para os campos informados.");
-  return { nivel: msgs.some((m) => m.nivel === "erro") ? "erro" : msgs.some((m) => m.nivel === "atencao") ? "atencao" : "ok", msgs };
+  return {
+    nivel: msgs.some((m) => m.nivel === "erro") ? "erro" : msgs.some((m) => m.nivel === "atencao") ? "atencao" : "ok",
+    msgs,
+    campos: camposDoItem(row, ref)
+  };
+}
+
+/**
+ * Conferência separada por campo (CST, cClassTrib, alíquotas e valores), cada um com
+ * { erro, correto }. Alíquota efetiva correta = nominal × (1 − redução).
+ */
+export function camposDoItem(row, ref) {
+  const vazio = { erro: "", correto: "" };
+  if (!row || !row.found) {
+    return { cst: vazio, cClassTrib: vazio, aliquotas: { erro: "Grupo IBS/CBS não encontrado", tributos: {} }, outros: "" };
+  }
+  const r = ref && Object.keys(ref).length ? referenciaDoNcm(ref, row.ncm) : null;
+  const cstInf = soDig(row.cst) ? soDig(row.cst).padStart(3, "0") : "";
+  const ctInf = soDig(row.cClassTrib) ? soDig(row.cClassTrib).padStart(6, "0") : "";
+
+  const cst = { erro: "", correto: r ? r.cst : "" };
+  if (!cstInf) cst.erro = "CST ausente";
+  else if (r && cstInf !== r.cst) cst.erro = "Informado " + cstInf + ", a tabela pede " + r.cst + " (NCM " + r.ncm + ")";
+
+  const ct = { erro: "", correto: r ? r.cClassTrib : "" };
+  if (!ctInf) ct.erro = "cClassTrib ausente";
+  else if (r && ctInf !== r.cClassTrib) ct.erro = "Informado " + ctInf + ", a tabela pede " + r.cClassTrib + " (NCM " + r.ncm + ")";
+  else if (cstInf && ctInf.slice(0, 3) !== cstInf) ct.erro = "Não pertence ao CST " + cstInf + " (os 3 primeiros dígitos têm que ser o CST)";
+
+  const tributos = {};
+  const erros = [];
+  [["IBS-UF", "Uf", "vIbsUf", "pIbsUf"], ["IBS-Município", "Mun", "vIbsMun", "pIbsMun"], ["CBS", "Cbs", "vCbs", "pCbs"]].forEach(([nome, suf, kv, kp]) => {
+    const nominal = row[kp];
+    const valor = row[kv];
+    const redInf = row["pRedAliq" + suf];
+    const efInf = row["pAliqEfet" + suf];
+    if (nominal === null && valor === null) return;
+    const red = r ? (r.reducao || 0) : (redInf || 0);
+    const efCorreta = nominal !== null ? nominal * (1 - red / 100) : efInf;
+    const vCorreto = row.bc !== null && efCorreta !== null && efCorreta !== undefined ? row.bc * efCorreta / 100 : null;
+    const t = { nominal, reducao: red, efetivaCorreta: efCorreta, valorInformado: valor, valorCorreto: vCorreto, erro: "" };
+    const problemas = [];
+    if (r && nominal && Math.abs((redInf || 0) - red) > 0.001) {
+      problemas.push("redução " + pct(redInf || 0) + ", a tabela pede " + pct(red) + " (efetiva correta " + pct(efCorreta) + ")");
+    }
+    if (valor !== null && vCorreto !== null && Math.abs(valor - vCorreto) > TOLERANCIA) {
+      problemas.push("valor R$ " + brl(valor) + ", correto R$ " + brl(vCorreto));
+    }
+    if (problemas.length) {
+      t.erro = problemas.join("; ");
+      erros.push(nome + ": " + t.erro);
+    }
+    tributos[nome] = t;
+  });
+
+  if (row.vIbsUf !== null && row.vIbsMun !== null && row.vIbs !== null && Math.abs(row.vIbsUf + row.vIbsMun - row.vIbs) > TOLERANCIA) {
+    erros.push("Total do IBS: R$ " + brl(row.vIbs) + ", correto R$ " + brl(row.vIbsUf + row.vIbsMun) + " (UF + Município)");
+  }
+
+  const outros = [];
+  if (row.bc === null) outros.push("Base de cálculo (vBC) não informada");
+  if (r === null && ref && Object.keys(ref).length) {
+    outros.push(row.ncm ? "NCM " + row.ncm + " não está na tabela de referência" : "Item sem NCM: sem comparação com a tabela");
+  }
+
+  return { cst, cClassTrib: ct, aliquotas: { erro: erros.join(" | "), tributos }, outros: outros.join(" | ") };
 }
 
 /** Item digitado à mão (sem XML). c = textos do formulário. Os valores que faltarem são calculados. */

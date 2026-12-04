@@ -6,6 +6,8 @@ import { CONFIG } from "../config.js";
 import apiClient from "../apiClient.mjs";
 import { gerarSementesNfceDemo } from "../notasync.mjs";
 
+import { dadosExemploAtivos } from "../dadosDemo.js";
+
 export const KEY_CHECKLIST_FORCADO = "mp:primeiros_passos_forcado";
 export const KEY_TEM_CERTIFICADO = "notasync:tem_certificado_v3";
 
@@ -97,7 +99,8 @@ export function definirChecklistForcado(ativo) {
  * Lê o estado persistido localmente (modo demonstração e fallback offline).
  */
 export function lerEstadoLocalPrimeirosPassos() {
-  let temCertificado = Boolean(CONFIG.modoDemo);
+  const mostrarDemo = Boolean(CONFIG.modoDemo && dadosExemploAtivos());
+  let temCertificado = mostrarDemo;
   let empresas = [];
   let execucoes = [];
   let usuarios = [];
@@ -105,23 +108,23 @@ export function lerEstadoLocalPrimeirosPassos() {
   if (typeof localStorage !== "undefined") {
     try {
       const rawCert = localStorage.getItem(KEY_TEM_CERTIFICADO);
-      if (rawCert !== null) temCertificado = rawCert === "1";
+      if (rawCert !== null && !mostrarDemo) temCertificado = rawCert === "1";
     } catch (e) {}
 
     try {
       const rawEmp = localStorage.getItem("notasync:empresas_v3");
       if (rawEmp) empresas = JSON.parse(rawEmp);
-      else if (CONFIG.modoDemo) empresas = gerarSementesNfceDemo().empresas;
+      else if (mostrarDemo) empresas = gerarSementesNfceDemo().empresas;
     } catch (e) {}
 
     try {
       const rawExec = localStorage.getItem("notasync:execucoes_v3");
       if (rawExec) execucoes = JSON.parse(rawExec);
-      else if (CONFIG.modoDemo) execucoes = gerarSementesNfceDemo().execucoes;
+      else if (mostrarDemo) execucoes = gerarSementesNfceDemo().execucoes;
     } catch (e) {}
 
     try {
-      const rawUsers = localStorage.getItem("mp:usuarios");
+      const rawUsers = localStorage.getItem("mp:usuarios") || localStorage.getItem("auth:usuarios");
       if (rawUsers) usuarios = JSON.parse(rawUsers);
     } catch (e) {}
   }

@@ -12,8 +12,11 @@ import {
   lerEstadoLocalPrimeirosPassos
 } from "../lib/ajuda/primeirosPassos.js";
 
+import { useDadosExemplo } from "../lib/dadosDemo.js";
+
 export default function Inicio() {
   const { usuario, pode } = useAuth();
+  const [dadosExemplo, definirDadosExemplo] = useDadosExemplo();
   const [versaoEsc, setVersaoEsc] = useState(0);
   const ehAdmin = Boolean(usuario && (usuario.perfil === "admin" || usuario.perfil === "ADMIN_PRODUTO"));
   const [checklist, setChecklist] = useState(() => calcularChecklistPrimeirosPassos(lerEstadoLocalPrimeirosPassos()));
@@ -32,15 +35,15 @@ export default function Inicio() {
       if (ativo) setChecklist(res);
     });
     return () => { ativo = false; };
-  }, [ehAdmin, versaoEsc]);
+  }, [ehAdmin, versaoEsc, dadosExemplo]);
 
   const mostrarChecklist = ehAdmin && deveExibirChecklist({
     tudoFeito: checklist.tudoFeito,
     forcarMostrar: forcarChecklist
   });
 
-  const esc = useMemo(() => escritorioAtivo(), [versaoEsc]);
-  const consumo = useMemo(() => obterConsumoPlano(esc), [esc]);
+  const esc = useMemo(() => escritorioAtivo(), [versaoEsc, dadosExemplo]);
+  const consumo = useMemo(() => obterConsumoPlano(esc?.id || null), [esc, dadosExemplo]);
 
   const modulos = [
     {
@@ -102,7 +105,19 @@ export default function Inicio() {
             Painel de controle de <strong>{esc ? (esc.nomeFantasia || esc.razaoSocial) : "Central Contábil"}</strong>.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => definirDadosExemplo(!dadosExemplo)}
+            className={
+              "text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 border transition-colors " +
+              (dadosExemplo
+                ? "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                : "border-line bg-surface-2 text-ink-2 hover:border-brand/50")
+            }
+          >
+            <span>{dadosExemplo ? "🧪 Desligar dados de exemplo" : "🧪 Ativar dados de exemplo"}</span>
+          </button>
           <Link
             to="/admin-makerpixel"
             className="btn-contorno text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"

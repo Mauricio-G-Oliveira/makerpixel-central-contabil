@@ -10,12 +10,14 @@ import {
 import { carregarJsZip } from "../lib/leitores.js";
 import { useAvisos } from "../componentes/Avisos.jsx";
 import { Campo } from "../componentes/contabil/ui.jsx";
+import { useDadosExemplo } from "../lib/dadosDemo.js";
 
 const CHAVE_NOTASYNC_DOCS = "notasync:documentos_v3";
 const fmtMoeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function Danfse() {
   const { aviso } = useAvisos();
+  const [dadosExemplo] = useDadosExemplo();
   const [arquivosNfse, setArquivosNfse] = useState([]);
   const [selecionado, setSelecionado] = useState(null);
   const [arrastando, setArrastando] = useState(false);
@@ -24,13 +26,15 @@ export default function Danfse() {
   const [canhoto, setCanhoto] = useState(true);
   const [abaOrigem, setAbaOrigem] = useState("upload"); // upload | notasync
 
-  // Carrega exemplo inicial se vazio
   useEffect(() => {
-    if (!arquivosNfse.length) {
-      const exemploXml = xmlNfseDeExemplo();
-      const parsed = lerXmlNfse(exemploXml, "exemplo_nfse_3021.xml");
-      if (parsed.ok) {
-        setArquivosNfse([
+    if (dadosExemplo) {
+      setArquivosNfse((prev) => {
+        if (prev.some((x) => x.id === "ex-1")) return prev;
+        const exemploXml = xmlNfseDeExemplo();
+        const parsed = lerXmlNfse(exemploXml, "exemplo_nfse_3021.xml");
+        if (!parsed.ok) return prev;
+        return [
+          ...prev,
           {
             id: "ex-1",
             nomeArquivo: "exemplo_nfse_3021.xml",
@@ -40,10 +44,13 @@ export default function Danfse() {
             pdfUrl: null,
             status: "pendente"
           }
-        ]);
-      }
+        ];
+      });
+    } else {
+      setArquivosNfse((prev) => prev.filter((x) => x.id !== "ex-1"));
+      setSelecionado((prev) => (prev && prev.id === "ex-1" ? null : prev));
     }
-  }, []);
+  }, [dadosExemplo]);
 
   // Processa upload de arquivos .xml ou .zip
   async function processarUpload(lista) {

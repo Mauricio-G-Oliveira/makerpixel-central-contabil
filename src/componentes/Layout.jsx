@@ -17,6 +17,7 @@ import {
   linkContratarWhatsApp
 } from "../lib/multiEscritorio.mjs";
 import { CONFIG } from "../lib/config.js";
+import { useDadosExemplo } from "../lib/dadosDemo.js";
 
 const VERSAO = "4.0.0";
 const FECHADAS_PADRAO = {};
@@ -57,6 +58,7 @@ function Secao({ titulo, aberta, alternar, children, recolhido, pequena }) {
 export default function Layout() {
   const { usuario, sair, pode } = useAuth();
   const [tema, alternarTema] = useTema();
+  const [dadosExemplo, definirDadosExemplo] = useDadosExemplo();
   const local = useLocation();
   const navegar = useNavigate();
   const ehAdmin = usuario && (usuario.perfil === "admin" || usuario.perfil === "ADMIN_PRODUTO");
@@ -69,7 +71,7 @@ export default function Layout() {
   const { auth } = useAuth();
   const { instalar } = usePwa();
 
-  const escritorio = useMemo(() => escritorioAtivo(), [versaoEscritorio]);
+  const escritorio = useMemo(() => escritorioAtivo(), [versaoEscritorio, dadosExemplo]);
   const stAcesso = useMemo(() => statusAcesso(escritorio), [escritorio]);
   const stTeste = useMemo(() => statusTeste(escritorio), [escritorio]);
   const [suporteAtivo, setSuporteAtivo] = useState(() => isSuporteAtivo());
@@ -148,16 +150,20 @@ export default function Layout() {
         </div>
       )}
       <main className="min-w-0 flex flex-col min-h-screen">
-        {/* Faixa de Demonstração */}
-        {CONFIG.modoDemo && (
+        {/* Faixa exibida somente quando o usuário ligar os dados fictícios de exemplo */}
+        {dadosExemplo && (
           <div className="bg-amber-600 text-white px-4 sm:px-8 py-1.5 text-xs font-semibold flex items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-2 truncate">
-              <span>⚙️</span>
-              <span className="truncate">Demonstração: dados fictícios em memória (GitHub Pages).</span>
+              <span>🧪</span>
+              <span className="truncate">Dados fictícios de exemplo ligados para apresentação comercial.</span>
             </div>
-            <span className="text-[11px] uppercase tracking-wider bg-black/25 px-2 py-0.5 rounded font-mono font-bold shrink-0">
-              Modo Demo
-            </span>
+            <button
+              type="button"
+              onClick={() => definirDadosExemplo(false)}
+              className="text-[11px] uppercase tracking-wider bg-black/30 hover:bg-black/45 px-2.5 py-0.5 rounded font-bold shrink-0 transition-colors"
+            >
+              Desligar e zerar
+            </button>
           </div>
         )}
 
@@ -218,6 +224,22 @@ export default function Layout() {
             <h1 className="text-[21px] sm:text-[22px] font-semibold tracking-tight truncate">{titulo.titulo}</h1>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dadosExemplo}
+              onClick={() => definirDadosExemplo(!dadosExemplo)}
+              title={dadosExemplo ? "Clique para desligar e zerar os dados fictícios de demonstração" : "Clique para carregar dados fictícios de exemplo (útil em demonstrações de venda)"}
+              className={
+                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors " +
+                (dadosExemplo
+                  ? "border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : "border-line bg-surface-2 text-ink-2 hover:border-brand/50")
+              }
+            >
+              <span className={"inline-block h-2 w-2 rounded-full " + (dadosExemplo ? "bg-amber-500" : "bg-muted")} />
+              <span>{dadosExemplo ? "Dados demo: Ligado" : "Dados demo: Desligado"}</span>
+            </button>
             <Link
               to="/admin-makerpixel"
               title="Clique para alternar o escritório ou gerenciar planos e testes"

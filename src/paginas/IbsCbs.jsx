@@ -41,6 +41,7 @@ import PainelAuditoriaContinua from "../componentes/reforma/PainelAuditoriaConti
 import IntegracaoSieg from "../componentes/reforma/IntegracaoSieg.jsx";
 import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
+import { useDadosExemplo } from "../lib/dadosDemo.js";
 
 const CHAVE_REF = "ibscbs:referencia:v1";
 const CHAVE_LOTES = "reforma:lotes_v1";
@@ -49,6 +50,7 @@ const CHAVE_NOTASYNC_EMPRESAS = "notasync:empresas_v3";
 
 export default function IbsCbs() {
   const { aviso } = useAvisos();
+  const [dadosExemplo] = useDadosExemplo();
   const [aba, setAba] = useState("continua"); // continua | receita | conferencia | consulta | calc | ref | lotes | sieg
   const [empresaContinuaAtiva, setEmpresaContinuaAtiva] = useState(null);
 
@@ -66,11 +68,10 @@ export default function IbsCbs() {
   const [empresaSelecionada, setEmpresaSelecionada] = useState("");
   const [competenciaSelecionada, setCompetenciaSelecionada] = useState("");
 
-  // Estado dos itens auditados + contexto XML / resultado Receita por documento
-  const [itensAuditados, setItensAuditados] = useState(() => {
-    const demo = gerarLoteReformaDemo();
-    return demo.map((it) => auditarItemReforma(it, null));
-  });
+  // Estado dos itens auditados (começa zerado; só carrega sementes se Dados de Exemplo estiver ligado)
+  const [itensAuditados, setItensAuditados] = useState(() =>
+    dadosExemplo ? gerarLoteReformaDemo().map((it) => ({ ...auditarItemReforma(it, null), _demo: true })) : []
+  );
   const [contextosXml, setContextosXml] = useState({});
   const [receitaResultados, setReceitaResultados] = useState({});
   const [conferindoReceita, setConferindoReceita] = useState(false);
@@ -78,6 +79,17 @@ export default function IbsCbs() {
   const [arquivosProcessados, setArquivosProcessados] = useState([]);
   const [arrastando, setArrastando] = useState(false);
   const [carregando, setCarregando] = useState(false);
+
+  useEffect(() => {
+    if (dadosExemplo) {
+      setItensAuditados((prev) =>
+        prev.length > 0 ? prev : gerarLoteReformaDemo().map((it) => ({ ...auditarItemReforma(it, null), _demo: true }))
+      );
+    } else {
+      setItensAuditados((prev) => prev.filter((it) => !it._demo));
+      setReceitaResultados({});
+    }
+  }, [dadosExemplo]);
 
   // Filtros da tabela
   const [filtroSituacao, setFiltroSituacao] = useState("");
@@ -151,18 +163,22 @@ export default function IbsCbs() {
     };
   }, []);
 
-  // Empresas disponíveis do NotaSync
+  // Empresas disponíveis do NotaSync (zerado por padrão; exemplos apenas se Dados de Exemplo ligado)
   const empresasNotasync = useMemo(() => {
     try {
       const salvo = localStorage.getItem(CHAVE_NOTASYNC_EMPRESAS);
-      if (salvo) return JSON.parse(salvo);
+      if (salvo) {
+        const parsed = JSON.parse(salvo);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
     } catch (e) {}
+    if (!dadosExemplo) return [];
     return [
       { id: "emp-1", cnpj: "11222333000181", razaoSocial: "Mercado Modelo Ltda" },
       { id: "emp-2", cnpj: "22333444000192", razaoSocial: "Móveis & Decorações Sul Ltda" },
       { id: "emp-3", cnpj: "33444555000103", razaoSocial: "Farmácia Modelo Ltda" }
     ];
-  }, []);
+  }, [dadosExemplo]);
 
   // Gestão de Tabela de Referência
   function guardarRef(r) {
@@ -276,12 +292,15 @@ export default function IbsCbs() {
       }
 
       if (!docs.length) {
-        aviso(
-          "Nenhuma nota encontrada no NotaSync para os filtros selecionados. Carregando demonstração."
-        );
-        const demo = gerarLoteReformaDemo();
-        const aud = demo.map((it) => auditarItemReforma(it, referencia?.itens));
-        setItensAuditados(aud);
+        if (dadosExemplo) {
+          aviso("Nenhuma nota encontrada no NotaSync para os filtros selecionados. Carregando demonstração.");
+          const demo = gerarLoteReformaDemo();
+          const aud = demo.map((it) => ({ ...auditarItemReforma(it, referencia?.itens), _demo: true }));
+          setItensAuditados(aud);
+        } else {
+          setItensAuditados([]);
+          aviso("Nenhuma nota encontrada no NotaSync. Importe empresas/XMLs ou ative Dados demo no topo.");
+        }
         return;
       }
 

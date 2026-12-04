@@ -8,9 +8,25 @@ import {
   calcularSemaforo,
   gerarPainelContinuaDemo
 } from "../../lib/ibsCbs.mjs";
+import { useDadosExemplo } from "../../lib/dadosDemo.js";
+
+function painelVazio(anoMes) {
+  return {
+    anoMes,
+    empresas: [],
+    desdeOntem: { notasConferidas: 0, divergenciasNovas: 0 },
+    statusFontes: {
+      sef: { status: "Não configurado", ultimaBusca: "Nenhuma busca realizada" },
+      sieg: { configurada: false }
+    },
+    versaoCalculadora: { status: "LOCAL_NAO_OFICIAL" },
+    limitePlano: { utilizado: 0, limiteMensal: 5000, aviso: "Nenhuma nota auditada neste mês" }
+  };
+}
 
 export default function PainelAuditoriaContinua({ aoAbrirEmpresa, aoAbrirSieg }) {
   const { aviso } = useAvisos();
+  const [dadosExemplo] = useDadosExemplo();
   const [anoMes, setAnoMes] = useState(() => new Date().toISOString().slice(0, 7));
   const [dadosPainel, setDadosPainel] = useState(null);
   const [carregando, setCarregando] = useState(true);
@@ -25,8 +41,7 @@ export default function PainelAuditoriaContinua({ aoAbrirEmpresa, aoAbrirSieg })
     try {
       setCarregando(true);
       if (CONFIG.modoDemo) {
-        const demo = gerarPainelContinuaDemo(mesAlvo);
-        setDadosPainel(demo);
+        setDadosPainel(dadosExemplo ? gerarPainelContinuaDemo(mesAlvo) : painelVazio(mesAlvo));
         return;
       }
 
@@ -34,8 +49,7 @@ export default function PainelAuditoriaContinua({ aoAbrirEmpresa, aoAbrirSieg })
       setDadosPainel(res);
     } catch (err) {
       aviso("Não foi possível carregar o painel da auditoria contínua: " + (err.message || err));
-      // Fallback para sementes demonstrativas em caso de erro de rede ou mock
-      setDadosPainel(gerarPainelContinuaDemo(mesAlvo));
+      setDadosPainel(dadosExemplo ? gerarPainelContinuaDemo(mesAlvo) : painelVazio(mesAlvo));
     } finally {
       setCarregando(false);
     }
@@ -43,7 +57,7 @@ export default function PainelAuditoriaContinua({ aoAbrirEmpresa, aoAbrirSieg })
 
   useEffect(() => {
     carregarPainel(anoMes);
-  }, [anoMes]);
+  }, [anoMes, dadosExemplo]);
 
   const conferirPendentesAgora = async () => {
     try {

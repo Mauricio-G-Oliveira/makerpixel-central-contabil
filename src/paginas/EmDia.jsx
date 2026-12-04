@@ -16,26 +16,12 @@ import {
   calcularMetricasPainel,
   agruparMinhasTarefas
 } from "../lib/emDia.mjs";
+import { useDadosExemplo } from "../lib/dadosDemo.js";
 
 const MES_ATUAL = new Date().toISOString().slice(0, 7);
 
-export default function EmDia() {
-  const { aviso } = useAvisos();
-  const [abaAtiva, setAbaAtiva] = useState("minhas-tarefas");
-  const [mesCompetencia, setMesCompetencia] = useState(MES_ATUAL);
-  const [carregando, setCarregando] = useState(false);
-
-  // Estados locais
-  const [modelos, setModelos] = useState(() => gerarModelosPadraoDemo());
-  const [empresas, setEmpresas] = useState(() => gerarEmpresasEmDiaDemo());
-  const [tarefas, setTarefas] = useState(() => {
-    const demo = gerarMesIdempotente([], gerarEmpresasEmDiaDemo(), gerarModelosPadraoDemo(), MES_ATUAL);
-    return demo.tarefas;
-  });
-
-  // Diário da empresa
-  const [empresaDiarioId, setEmpresaDiarioId] = useState("emp-1");
-  const [anotacoes, setAnotacoes] = useState([
+function criarAnotacoesExemplo() {
+  return [
     {
       id: "anot-1",
       empresaId: "emp-1",
@@ -50,8 +36,58 @@ export default function EmDia() {
       texto: "Extrato bancário OFX conferido para conciliação.",
       criadoEm: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
     }
-  ]);
+  ];
+}
+
+export default function EmDia() {
+  const { aviso } = useAvisos();
+  const [dadosExemplo] = useDadosExemplo();
+  const [abaAtiva, setAbaAtiva] = useState("minhas-tarefas");
+  const [mesCompetencia, setMesCompetencia] = useState(MES_ATUAL);
+  const [carregando, setCarregando] = useState(false);
+
+  // Estados locais (inicia sempre zerado; exemplos só carregam se o usuário ligar Dados de Exemplo)
+  const [modelos, setModelos] = useState(() =>
+    CONFIG.modoDemo && dadosExemplo ? gerarModelosPadraoDemo() : []
+  );
+  const [empresas, setEmpresas] = useState(() =>
+    CONFIG.modoDemo && dadosExemplo ? gerarEmpresasEmDiaDemo() : []
+  );
+  const [tarefas, setTarefas] = useState(() => {
+    if (CONFIG.modoDemo && dadosExemplo) {
+      return gerarMesIdempotente([], gerarEmpresasEmDiaDemo(), gerarModelosPadraoDemo(), MES_ATUAL).tarefas;
+    }
+    return [];
+  });
+
+  // Diário da empresa
+  const [empresaDiarioId, setEmpresaDiarioId] = useState(() =>
+    CONFIG.modoDemo && dadosExemplo ? "emp-1" : ""
+  );
+  const [anotacoes, setAnotacoes] = useState(() =>
+    CONFIG.modoDemo && dadosExemplo ? criarAnotacoesExemplo() : []
+  );
   const [novaAnotacao, setNovaAnotacao] = useState("");
+
+  // Reage em tempo real ao ligar/desligar Dados de Exemplo
+  useEffect(() => {
+    if (!CONFIG.modoDemo) return;
+    if (dadosExemplo) {
+      const mDemo = gerarModelosPadraoDemo();
+      const eDemo = gerarEmpresasEmDiaDemo();
+      setModelos(mDemo);
+      setEmpresas(eDemo);
+      setTarefas(gerarMesIdempotente([], eDemo, mDemo, mesCompetencia).tarefas);
+      setEmpresaDiarioId("emp-1");
+      setAnotacoes(criarAnotacoesExemplo());
+    } else {
+      setModelos([]);
+      setEmpresas([]);
+      setTarefas([]);
+      setEmpresaDiarioId("");
+      setAnotacoes([]);
+    }
+  }, [dadosExemplo, mesCompetencia]);
 
   // Modal Novo/Editar Modelo
   const [modalModeloAberta, setModalModeloAberta] = useState(false);
@@ -74,11 +110,9 @@ export default function EmDia() {
     if (CONFIG.modoDemo) return;
     setCarregando(true);
     try {
-      const [modRes, checkRes, painelRes, minRes] = await Promise.allSettled([
+      const [modRes, checkRes] = await Promise.allSettled([
         apiClient.get("/api/v1/emdia/modelos"),
-        apiClient.get(`/api/v1/emdia/checklist/${mesCompetencia}`),
-        apiClient.get(`/api/v1/emdia/painel/${mesCompetencia}`),
-        apiClient.get("/api/v1/emdia/minhas-tarefas")
+        apiClient.get(`/api/v1/emdia/checklist/${mesCompetencia}`)
       ]);
 
       if (modRes.status === "fulfilled" && Array.isArray(modRes.value)) {
@@ -99,8 +133,11 @@ export default function EmDia() {
             todasTarefas.push(...item.tarefas);
           }
         }
-        if (empList.length > 0) setEmpresas(empList);
-        if (todasTarefas.length > 0) setTarefas(todasTarefas);
+        setEmpresas(empList);
+        setTarefas(todasTarefas);
+        if (empList.length > 0 && !empresaDiarioId) {
+          setEmpresaDiarioId(empList[0].id);
+        }
       }
     } catch (err) {
       aviso("Não foi possível carregar dados da API: " + (err.message || err), "aviso");
@@ -277,15 +314,15 @@ export default function EmDia() {
 
   return (
     <div className="space-y-6">
-      {/* Banner Modo Demonstração */}
-      {CONFIG.modoDemo && (
+      {/* Banner exibido somente quando Dados de Exemplo estiver ligado */}
+      {dadosExemplo && (
         <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span>⚙️</span>
-            <span>Demonstração: dados simulados em memória para o módulo Em Dia.</span>
+            <span>🧪</span>
+            <span>Dados fictícios de exemplo ligados para demonstração do módulo Em Dia.</span>
           </div>
           <span className="text-[11px] uppercase tracking-wider font-bold bg-amber-200 dark:bg-amber-900 px-2 py-0.5 rounded">
-            Demonstração
+            Exemplo Ligado
           </span>
         </div>
       )}

@@ -12,36 +12,47 @@ import { useAvisos } from "../componentes/Avisos.jsx";
 import Icone from "../componentes/Icone.jsx";
 import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
+import { useDadosExemplo } from "../lib/dadosDemo.js";
 
 const CHAVE_NOTASYNC_DOCS = "notasync:documentos_v3";
 const fmtMoeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
+const ESTADO_VAZIO = {
+  notas: [],
+  itens: [],
+  totais: {
+    totalNotas: 0,
+    totalItens: 0,
+    faturamentoTotal: 0,
+    totalIcms: 0,
+    totalIss: 0,
+    totalCbs: 0,
+    totalIbs: 0
+  },
+  erros: []
+};
+
 export default function XmlExcel() {
   const { aviso } = useAvisos();
+  const [dadosExemplo] = useDadosExemplo();
   const [arquivos, setArquivos] = useState([]);
-  const [dadosProcessados, setDadosProcessados] = useState({
-    notas: [],
-    itens: [],
-    totais: {
-      totalNotas: 0,
-      totalItens: 0,
-      faturamentoTotal: 0,
-      totalIcms: 0,
-      totalIss: 0,
-      totalCbs: 0,
-      totalIbs: 0
-    },
-    erros: []
-  });
+  const [dadosProcessados, setDadosProcessados] = useState(ESTADO_VAZIO);
   const [carregando, setCarregando] = useState(false);
   const [arrastando, setArrastando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState("notas"); // "notas" | "itens"
   const [filtroTexto, setFiltroTexto] = useState("");
 
-  // Carrega exemplo demonstrativo na inicialização
   useEffect(() => {
-    carregarExemplo();
-  }, []);
+    if (dadosExemplo) {
+      carregarExemplo();
+    } else {
+      setArquivos((prev) => {
+        const reais = prev.filter((a) => a.nome !== "exemplo_nfe_ficticia.xml" && a.nome !== "exemplo_nfse_3021.xml");
+        setDadosProcessados(reais.length ? processarLoteXml(reais) : ESTADO_VAZIO);
+        return reais;
+      });
+    }
+  }, [dadosExemplo]);
 
   function carregarExemplo() {
     const [[nfeNome, nfeXml]] = xmlsDeExemplo();

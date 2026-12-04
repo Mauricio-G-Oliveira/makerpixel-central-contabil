@@ -22,6 +22,7 @@ import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
 import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
 import { mapaAjudaErroSef } from "../lib/ajuda/faq.js";
+import { useDadosExemplo } from "../lib/dadosDemo.js";
 
 const STORAGE_KEY_NOTASYNC = "notasync:documentos_v3";
 const STORAGE_KEY_EXECUCOES = "notasync:execucoes_v3";
@@ -42,8 +43,46 @@ const fmtDataHora = (iso) => {
   }
 };
 
+function certExemplo() {
+  return {
+    titular: "CONTABILIDADE MODELO LTDA",
+    documento: "11222333000181",
+    tipo: "E_CNPJ",
+    emissor: "AC Certisign Multipla G7",
+    validoDe: "2026-01-10T00:00:00Z",
+    validoAte: "2027-01-10T23:59:59Z",
+    sha256Original: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    termoVersao: "1.0",
+    versaoChaveMestra: 1,
+    _demo: true
+  };
+}
+
+function empresasExemplo() {
+  return gerarSementesNfceDemo().empresas.map((emp) => ({
+    ...emp,
+    ativo: true,
+    ultNsu: 520,
+    proximaBusca: null,
+    status: emp.id === "emp-4" ? "PENDENTE_VINCULO_SAT" : "SINCRONIZADO",
+    _demo: true
+  }));
+}
+
+function lerStorageReal(key) {
+  try {
+    const s = localStorage.getItem(key);
+    if (!s) return [];
+    const parsed = JSON.parse(s);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
 export default function NotaSync() {
   const { aviso } = useAvisos();
+  const [dadosExemplo] = useDadosExemplo();
   const [aba, setAba] = useState("notas"); // notas | empresas | execucoes | cofre
   const [filtroEmpresa, setFiltroEmpresa] = useState("");
   const [filtroSituacao, setFiltroSituacao] = useState("");
@@ -58,66 +97,46 @@ export default function NotaSync() {
   const [modalUploadCertAberta, setModalUploadCertAberta] = useState(false);
   const [modalImportarCsvAberta, setModalImportarCsvAberta] = useState(false);
 
-  // Estado do Certificado Digital A1 no Cofre (sempre mantido em memória)
-  const [certificado, setCertificado] = useState(() => {
-    if (CONFIG.modoDemo) {
-      return {
-        titular: "CONTABILIDADE MODELO LTDA",
-        documento: "11222333000181",
-        tipo: "E_CNPJ",
-        emissor: "AC Certisign Multipla G7",
-        validoDe: "2026-01-10T00:00:00Z",
-        validoAte: "2027-01-10T23:59:59Z",
-        sha256Original: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        termoVersao: "1.0",
-        versaoChaveMestra: 1,
-      };
-    }
-    return null;
-  });
+  const [certificado, setCertificado] = useState(() =>
+    CONFIG.modoDemo && dadosExemplo ? certExemplo() : null
+  );
 
-  // Empresas monitoradas
   const [empresas, setEmpresas] = useState(() => {
-    if (CONFIG.modoDemo) {
-      try {
-        const salvo = localStorage.getItem(STORAGE_KEY_EMPRESAS);
-        if (salvo) return JSON.parse(salvo);
-      } catch (e) {}
-      const sementes = gerarSementesNfceDemo();
-      return sementes.empresas.map((emp) => ({
-        ...emp,
-        ativo: true,
-        ultNsu: 520,
-        proximaBusca: null,
-        status: emp.id === "emp-4" ? "PENDENTE_VINCULO_SAT" : "SINCRONIZADO",
-      }));
-    }
-    return [];
+    if (!CONFIG.modoDemo) return [];
+    const reais = lerStorageReal(STORAGE_KEY_EMPRESAS);
+    if (reais.length > 0) return reais;
+    return dadosExemplo ? empresasExemplo() : [];
   });
 
-  // Documentos NFC-e
   const [documentos, setDocumentos] = useState(() => {
-    if (CONFIG.modoDemo) {
-      try {
-        const salvo = localStorage.getItem(STORAGE_KEY_NOTASYNC);
-        if (salvo) return JSON.parse(salvo);
-      } catch (e) {}
-      return gerarSementesNfceDemo().documentos;
-    }
-    return [];
+    if (!CONFIG.modoDemo) return [];
+    const reais = lerStorageReal(STORAGE_KEY_NOTASYNC);
+    if (reais.length > 0) return reais;
+    return dadosExemplo ? gerarSementesNfceDemo().documentos : [];
   });
 
-  // Histórico de Execuções
   const [execucoes, setExecucoes] = useState(() => {
-    if (CONFIG.modoDemo) {
-      try {
-        const salvo = localStorage.getItem(STORAGE_KEY_EXECUCOES);
-        if (salvo) return JSON.parse(salvo);
-      } catch (e) {}
-      return gerarSementesNfceDemo().execucoes;
-    }
-    return [];
+    if (!CONFIG.modoDemo) return [];
+    const reais = lerStorageReal(STORAGE_KEY_EXECUCOES);
+    if (reais.length > 0) return reais;
+    return dadosExemplo ? gerarSementesNfceDemo().execucoes : [];
   });
+
+  // Reage em tempo real ao ligar/desligar o botão Dados de Exemplo no modo demo/local
+  useEffect(() => {
+    if (!CONFIG.modoDemo) return;
+    if (dadosExemplo) {
+      setCertificado((prev) => prev || certExemplo());
+      setEmpresas((prev) => (prev.length > 0 ? prev : empresasExemplo()));
+      setDocumentos((prev) => (prev.length > 0 ? prev : gerarSementesNfceDemo().documentos));
+      setExecucoes((prev) => (prev.length > 0 ? prev : gerarSementesNfceDemo().execucoes));
+    } else {
+      setCertificado((prev) => (prev && prev._demo ? null : prev));
+      setEmpresas(lerStorageReal(STORAGE_KEY_EMPRESAS));
+      setDocumentos(lerStorageReal(STORAGE_KEY_NOTASYNC));
+      setExecucoes(lerStorageReal(STORAGE_KEY_EXECUCOES));
+    }
+  }, [dadosExemplo]);
 
   // Carregar dados reais da API quando em produção
   const carregarDadosApi = useCallback(async () => {
@@ -182,33 +201,34 @@ export default function NotaSync() {
     carregarDadosApi();
   }, [carregarDadosApi]);
 
-  // Persistência Local exclusiva do modo demonstração
+  // Persistência Local somente de dados reais (nunca grava sementes fictícias no storage)
   useEffect(() => {
-    if (!CONFIG.modoDemo) return;
+    if (!CONFIG.modoDemo || dadosExemplo) return;
     try {
       localStorage.setItem(STORAGE_KEY_NOTASYNC, JSON.stringify(documentos));
     } catch (e) {}
-  }, [documentos]);
+  }, [documentos, dadosExemplo]);
 
   useEffect(() => {
-    if (!CONFIG.modoDemo) return;
+    if (!CONFIG.modoDemo || dadosExemplo) return;
     try {
       localStorage.setItem(STORAGE_KEY_EXECUCOES, JSON.stringify(execucoes));
     } catch (e) {}
-  }, [execucoes]);
+  }, [execucoes, dadosExemplo]);
 
   useEffect(() => {
-    if (!CONFIG.modoDemo) return;
+    if (!CONFIG.modoDemo || dadosExemplo) return;
     try {
       localStorage.setItem(STORAGE_KEY_EMPRESAS, JSON.stringify(empresas));
     } catch (e) {}
-  }, [empresas]);
+  }, [empresas, dadosExemplo]);
 
   useEffect(() => {
+    if (dadosExemplo) return;
     try {
       localStorage.setItem("notasync:tem_certificado_v3", certificado ? "1" : "0");
     } catch (e) {}
-  }, [certificado]);
+  }, [certificado, dadosExemplo]);
 
   // Métricas para cards do topo
   const metricas = useMemo(() => {

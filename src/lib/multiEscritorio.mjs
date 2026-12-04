@@ -1,3 +1,5 @@
+import { dadosExemploAtivos } from "./dadosDemo.js";
+
 /**
  * Gerenciamento Multi-Escritório (Multi-Tenant), Licenças e Acessos.
  *
@@ -57,13 +59,13 @@ export const PLANOS_PADRAO = [
 const ESCRITORIOS_PADRAO = [
   {
     id: "esc-modelo",
-    cnpj: "12.345.678/0001-90",
-    razaoSocial: "Escritório Contábil Modelo",
-    nomeFantasia: "Contabilidade Modelo",
-    contato: "Carlos Eduardo Silveira",
-    email: "carlos@contabilidademodelo.com.br",
-    telefone: "(48) 3622-1000",
-    cidade: "Cidade Modelo",
+    cnpj: "",
+    razaoSocial: "Central Contábil — Escritório Principal",
+    nomeFantasia: "Escritório Principal",
+    contato: "Administrador",
+    email: "",
+    telefone: "",
+    cidade: "",
     uf: "SC",
     situacao: "ATIVO", // ATIVO | TESTE | VENCIDO | SUSPENSO | ENCERRADO
     planoId: "plano-escritorio-plus",
@@ -71,53 +73,37 @@ const ESCRITORIOS_PADRAO = [
     limiteUsuarios: 15,
     limiteEmpresas: 180,
     limiteArmazenamentoGb: 100,
-    observacao: "Contrato padrão MakerPixel",
+    observacao: "Escritório principal",
     acessoAte: "2027-12-31T23:59:59.999-03:00",
-    historico: [
-      {
-        data: "2026-01-10T08:00:00Z",
-        tipo: "CONTRATO_ATIVADO",
-        detalhe: "Contrato corporativo 24 meses ativado",
-        modulos: ["notasync", "reforma", "danfse", "xml-excel", "em-dia"],
-        autor: "MakerPixel"
-      }
-    ],
+    historico: [],
     agenteToken: null,
     criadoEm: "2026-01-10T08:00:00Z"
-  },
-  {
-    id: "esc-teste-3d",
-    cnpj: "98.765.432/0001-10",
-    razaoSocial: "Delta Gestão Contábil Eireli",
-    nomeFantasia: "Delta Contabilidade",
-    contato: "Fernanda Machado",
-    email: "fernanda@deltacontabil.com.br",
-    telefone: "(48) 99123-4567",
-    cidade: "Cidade Modelo",
-    uf: "SC",
-    situacao: "TESTE",
-    planoId: "plano-escritorio",
-    modulos: ["notasync", "reforma", "danfse", "xml-excel", "em-dia"],
-    limiteUsuarios: 5,
-    limiteEmpresas: 60,
-    limiteArmazenamentoGb: 20,
-    observacao: "Teste de avaliação completo v4",
-    acessoAte: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-    testeExpiraEm: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-    historico: [
-      {
-        data: new Date().toISOString(),
-        tipo: "TESTE_CRIADO",
-        detalhe: "Acesso de teste de 3 dias criado",
-        dias: 3,
-        modulos: ["notasync", "reforma", "danfse", "xml-excel", "em-dia"],
-        autor: "MakerPixel"
-      }
-    ],
-    agenteToken: null,
-    criadoEm: new Date().toISOString()
   }
 ];
+
+const ESCRITORIO_EXEMPLO_DEMO = {
+  id: "esc-teste-3d",
+  cnpj: "98.765.432/0001-10",
+  razaoSocial: "Delta Gestão Contábil Eireli (Exemplo)",
+  nomeFantasia: "Delta Contabilidade (Exemplo)",
+  contato: "Fernanda Machado",
+  email: "exemplo@escritorio.local",
+  telefone: "(48) 99123-4567",
+  cidade: "Tubarão",
+  uf: "SC",
+  situacao: "TESTE",
+  planoId: "plano-escritorio",
+  modulos: ["notasync", "reforma", "danfse", "xml-excel", "em-dia"],
+  limiteUsuarios: 5,
+  limiteEmpresas: 60,
+  limiteArmazenamentoGb: 20,
+  observacao: "Escritório fictício de exemplo para demonstração",
+  acessoAte: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+  testeExpiraEm: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+  historico: [],
+  agenteToken: null,
+  criadoEm: new Date().toISOString()
+};
 
 function lerStorage(key, padrao) {
   if (typeof localStorage === "undefined") return padrao;
@@ -195,7 +181,11 @@ export function gerarSenhaProvisoria() {
 
 export function listarEscritorios() {
   const l = lerStorage(STORAGE_KEY_ESCRITORIOS, ESCRITORIOS_PADRAO);
-  return Array.isArray(l) && l.length > 0 ? l : ESCRITORIOS_PADRAO;
+  const base = Array.isArray(l) && l.length > 0 ? l : [...ESCRITORIOS_PADRAO];
+  if (dadosExemploAtivos() && !base.some((e) => e && e.id === ESCRITORIO_EXEMPLO_DEMO.id)) {
+    return [...base, ESCRITORIO_EXEMPLO_DEMO];
+  }
+  return base;
 }
 
 export function obterEscritorio(id) {
@@ -483,21 +473,22 @@ export function obterConsumoPlano(escritorioId = null) {
   const limEmpresas = Number(esc.limiteEmpresas) || plano?.limiteEmpresas || 60;
   const limArmazenamento = Number(esc.limiteArmazenamentoGb) || plano?.limiteArmazenamentoGb || 20;
 
+  const comExemplo = dadosExemploAtivos();
   let totalUsuarios = 1;
-  let totalEmpresas = 4;
-  let totalArmazenamentoGb = 0.45; // Simulação de dados
+  let totalEmpresas = comExemplo ? 4 : 0;
+  let totalArmazenamentoGb = comExemplo ? 0.45 : 0;
 
   if (typeof localStorage !== "undefined") {
     try {
-      const rawUsers = localStorage.getItem("mp:usuarios");
+      const rawUsers = localStorage.getItem("mp:usuarios") || localStorage.getItem("auth:usuarios");
       if (rawUsers) {
         const u = JSON.parse(rawUsers);
-        if (Array.isArray(u)) totalUsuarios = u.length;
+        if (Array.isArray(u) && u.length > 0) totalUsuarios = u.length;
       }
     } catch (e) {}
 
     try {
-      const rawEmp = localStorage.getItem("depCadastro:empresas");
+      const rawEmp = localStorage.getItem("notasync:empresas_v3") || localStorage.getItem("depCadastro:empresas");
       if (rawEmp) {
         const emps = JSON.parse(rawEmp);
         if (Array.isArray(emps)) totalEmpresas = emps.length;
@@ -509,18 +500,21 @@ export function obterConsumoPlano(escritorioId = null) {
     plano: plano || { id: "custom", nome: "Personalizado" },
     usuarios: {
       atual: totalUsuarios,
+      total: totalUsuarios,
       limite: limUsuarios,
       percentual: Math.min(100, Math.round((totalUsuarios / limUsuarios) * 100)),
       atingido: totalUsuarios >= limUsuarios
     },
     empresas: {
       atual: totalEmpresas,
+      total: totalEmpresas,
       limite: limEmpresas,
       percentual: Math.min(100, Math.round((totalEmpresas / limEmpresas) * 100)),
       atingido: totalEmpresas >= limEmpresas
     },
     armazenamento: {
       atualGb: totalArmazenamentoGb,
+      usadoGb: totalArmazenamentoGb,
       limiteGb: limArmazenamento,
       percentual: Math.min(100, Math.round((totalArmazenamentoGb / limArmazenamento) * 100)),
       atingido: totalArmazenamentoGb >= limArmazenamento

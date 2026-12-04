@@ -3,9 +3,11 @@ import apiClient from "../../lib/apiClient.mjs";
 import { CONFIG } from "../../lib/config.js";
 import { useAvisos } from "../Avisos.jsx";
 import Icone from "../Icone.jsx";
+import { useDadosExemplo } from "../../lib/dadosDemo.js";
 
 export default function IntegracaoSieg({ aoAtualizar }) {
   const { aviso } = useAvisos();
+  const [dadosExemplo] = useDadosExemplo();
   const [config, setConfig] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -18,14 +20,20 @@ export default function IntegracaoSieg({ aoAtualizar }) {
     try {
       setCarregando(true);
       if (CONFIG.modoDemo) {
-        setConfig({
-          configurada: true,
-          ultimosQuatro: "9876",
-          configuradaEm: "15/02/2026 10:30",
-          ultimaBusca: "Hoje às 06:15",
-          ultimoStatus: "EM_PREPARACAO",
-          ultimoErro: "Aguardando documentação oficial da API SIEG."
-        });
+        if (dadosExemplo) {
+          setConfig({
+            configurada: true,
+            ultimosQuatro: "9876",
+            configuradaEm: "15/02/2026 10:30",
+            ultimaBusca: "Hoje às 06:15",
+            ultimoStatus: "EM_PREPARACAO",
+            ultimoErro: "Aguardando documentação oficial da API SIEG."
+          });
+          setEditando(false);
+        } else {
+          setConfig({ configurada: false });
+          setEditando(true);
+        }
         return;
       }
 
@@ -45,7 +53,7 @@ export default function IntegracaoSieg({ aoAtualizar }) {
 
   useEffect(() => {
     carregarConfig();
-  }, []);
+  }, [dadosExemplo]);
 
   const salvarChave = async (e) => {
     e.preventDefault();

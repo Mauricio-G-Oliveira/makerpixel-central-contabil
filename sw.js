@@ -6,12 +6,12 @@
  *
  * Guarda só os arquivos do sistema; os dados ficam no IndexedDB/localStorage do navegador.
  */
-var VERSAO = "4.1.4-9f829652";
+var VERSAO = "4.1.4-8f421830";
 var ARQUIVOS = [
  "./",
  "assets/ibsLc214-DnzwNCTr.js",
- "assets/index-CDnxxjG6.css",
- "assets/index-DidMCXuV.js",
+ "assets/index-Dva7oHeG.css",
+ "assets/index-NTnFLyj_.js",
  "danfse/wasm_exec.js",
  "icons/apple-touch-icon-v2.png",
  "icons/central-contabil-logo-escuro.svg",

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { CONFIG } from "./config.js";
+import { ehAdminProduto, ehEscritorioModelo, obterSessao } from "./authService.js";
 
 export const CHAVE_DADOS_EXEMPLO = "mp:dados_exemplo_ativos";
 export const EVENTO_DADOS_EXEMPLO = "makerpixel:dados_exemplo_mudou";
@@ -94,14 +96,42 @@ export function alternarDadosExemplo() {
 }
 
 /**
- * Hook React reativo ao botão global Liga/Desliga de dados de exemplo.
+ * Define quem pode visualizar e alternar o botão "Dados demo: Ligado/Desligado":
+ * - Escritório Modelo comercial (funciona tanto em produção quanto no Pages);
+ * - Administrador SaaS em modo de demonstração estática (Pages).
+ * Clientes reais nunca veem nem ativam sementes fictícias.
  */
-export function useDadosExemplo() {
-  const [ativo, setAtivo] = useState(() => dadosExemploAtivos());
+export function podeAlternarDadosExemplo(usuario = obterSessao()) {
+  if (!usuario) return false;
+  return ehEscritorioModelo(usuario) || (CONFIG.modoDemo && ehAdminProduto(usuario));
+}
+
+/**
+ * Indica se a tela atual deve renderizar a vitrine demonstrativa com dados fictícios em memória.
+ */
+export function usandoVitrineDemo(usuario = obterSessao(), ativo = dadosExemploAtivos()) {
+  if (!ativo) return false;
+  return podeAlternarDadosExemplo(usuario);
+}
+
+/**
+ * Indica se as operações da página devem simular localmente em memória (sem gravar no banco da API).
+ */
+export function emSimulacaoLocal(usuario = obterSessao()) {
+  return Boolean(CONFIG.modoDemo || usandoVitrineDemo(usuario));
+}
+
+/**
+ * Hook React reativo ao botão global Liga/Desliga de dados de exemplo (restrito por perfil/escritório).
+ */
+export function useDadosExemplo(usuarioParam) {
+  const usuario = usuarioParam !== undefined ? usuarioParam : obterSessao();
+  const podeAlternar = podeAlternarDadosExemplo(usuario);
+  const [ativoBruto, setAtivoBruto] = useState(() => dadosExemploAtivos());
 
   useEffect(() => {
     limparCacheDemoSeDesligado();
-    const atualizar = () => setAtivo(dadosExemploAtivos());
+    const atualizar = () => setAtivoBruto(dadosExemploAtivos());
     window.addEventListener(EVENTO_DADOS_EXEMPLO, atualizar);
     window.addEventListener("storage", atualizar);
     return () => {
@@ -110,5 +140,5 @@ export function useDadosExemplo() {
     };
   }, []);
 
-  return [ativo, definirDadosExemploAtivos];
+  return [podeAlternar && ativoBruto, definirDadosExemploAtivos, podeAlternar];
 }

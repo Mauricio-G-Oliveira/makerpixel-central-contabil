@@ -41,7 +41,7 @@ import PainelAuditoriaContinua from "../componentes/reforma/PainelAuditoriaConti
 import IntegracaoSieg from "../componentes/reforma/IntegracaoSieg.jsx";
 import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
-import { useDadosExemplo } from "../lib/dadosDemo.js";
+import { emSimulacaoLocal, useDadosExemplo } from "../lib/dadosDemo.js";
 
 const CHAVE_REF = "ibscbs:referencia:v1";
 const CHAVE_LOTES = "reforma:lotes_v1";
@@ -246,7 +246,7 @@ export default function IbsCbs() {
   // Auditoria a partir de documentos do NotaSync
   async function auditarNotasDoNotaSync() {
     setCarregando(true);
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         const resp = await apiClient.post("/api/v1/reforma/conferir/notasync", {
           empresaId: empresaSelecionada || null,
@@ -504,7 +504,7 @@ export default function IbsCbs() {
       aviso("Não há itens no lote para exportar.");
       return;
     }
-    if (!CONFIG.modoDemo && loteAtualId) {
+    if (!emSimulacaoLocal() && loteAtualId) {
       try {
         await apiClient.downloadStream(
           `/api/v1/reforma/conferir/lotes/${loteAtualId}/exportar-csv`,
@@ -556,7 +556,7 @@ export default function IbsCbs() {
     setEmpresaContinuaAtiva(emp);
     setEmpresaSelecionada(emp.empresaId || emp.cnpj);
 
-    if (!CONFIG.modoDemo && emp.loteId) {
+    if (!emSimulacaoLocal() && emp.loteId) {
       try {
         setCarregando(true);
         const res = await apiClient.get(`/api/v1/reforma/conferir/lotes/${emp.loteId}/itens`);

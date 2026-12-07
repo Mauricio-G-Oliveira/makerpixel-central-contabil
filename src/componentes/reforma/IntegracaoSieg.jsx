@@ -3,7 +3,7 @@ import apiClient from "../../lib/apiClient.mjs";
 import { CONFIG } from "../../lib/config.js";
 import { useAvisos } from "../Avisos.jsx";
 import Icone from "../Icone.jsx";
-import { useDadosExemplo } from "../../lib/dadosDemo.js";
+import { emSimulacaoLocal, useDadosExemplo } from "../../lib/dadosDemo.js";
 
 export default function IntegracaoSieg({ aoAtualizar }) {
   const { aviso } = useAvisos();
@@ -19,7 +19,7 @@ export default function IntegracaoSieg({ aoAtualizar }) {
   const carregarConfig = async () => {
     try {
       setCarregando(true);
-      if (CONFIG.modoDemo) {
+      if (emSimulacaoLocal()) {
         if (dadosExemplo) {
           setConfig({
             configurada: true,
@@ -64,7 +64,7 @@ export default function IntegracaoSieg({ aoAtualizar }) {
 
     try {
       setSalvando(true);
-      if (CONFIG.modoDemo) {
+      if (emSimulacaoLocal()) {
         const ult = apiKeyInput.slice(-4);
         setConfig({
           configurada: true,
@@ -97,7 +97,7 @@ export default function IntegracaoSieg({ aoAtualizar }) {
   const testarConexao = async () => {
     try {
       setTestando(true);
-      if (CONFIG.modoDemo) {
+      if (emSimulacaoLocal()) {
         await new Promise((r) => setTimeout(r, 400));
         aviso("Integração SIEG em preparação: aguardando documentação oficial da API.");
         return;
@@ -124,7 +124,7 @@ export default function IntegracaoSieg({ aoAtualizar }) {
 
     try {
       setRemovendo(true);
-      if (CONFIG.modoDemo) {
+      if (emSimulacaoLocal()) {
         setConfig({ configurada: false, ultimosQuatro: null, configuradaEm: null, ultimaBusca: null, ultimoStatus: null, ultimoErro: null });
         setEditando(true);
         aviso("Integração SIEG removida.");

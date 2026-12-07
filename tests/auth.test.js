@@ -18,7 +18,7 @@ describe("authService — senhas e segurança", () => {
 });
 
 describe("authService — permissões e perfis", () => {
-  test("administrador acessa todas as áreas", () => {
+  test("administrador acessa todas as áreas, inclusive painel SaaS e usuários", () => {
     const admin = { id: "1", perfil: "admin" };
     assert.equal(podeAcessar(admin, "notasync"), true);
     assert.equal(podeAcessar(admin, "reforma"), true);
@@ -26,6 +26,22 @@ describe("authService — permissões e perfis", () => {
     assert.equal(podeAcessar(admin, "xml-excel"), true);
     assert.equal(podeAcessar(admin, "em-dia"), true);
     assert.equal(podeAcessar(admin, "usuarios"), true);
+    assert.equal(podeAcessar(admin, "admin-makerpixel"), true);
+  });
+
+  test("ADMIN_ESCRITORIO (cliente ou vendedor modelo) acessa módulos do escritório, mas é bloqueado em admin-makerpixel e usuarios", () => {
+    const vendedorModelo = {
+      id: "usr-vendas",
+      perfil: "ADMIN_ESCRITORIO",
+      escritorioId: AuthCore.ESCRITORIO_MODELO_ID,
+      escritorioModelo: true
+    };
+    assert.equal(podeAcessar(vendedorModelo, "notasync"), true);
+    assert.equal(podeAcessar(vendedorModelo, "reforma"), true);
+    assert.equal(podeAcessar(vendedorModelo, "admin-makerpixel"), false);
+    assert.equal(podeAcessar(vendedorModelo, "usuarios"), false);
+    assert.equal(AuthCore.ehEscritorioModelo(vendedorModelo), true);
+    assert.equal(AuthCore.ehAdminProduto(vendedorModelo), false);
   });
 
   test("usuário comum só acessa módulos liberados na sua lista de áreas", () => {
@@ -34,6 +50,7 @@ describe("authService — permissões e perfis", () => {
     assert.equal(podeAcessar(user, "danfse"), true);
     assert.equal(podeAcessar(user, "reforma"), false);
     assert.equal(podeAcessar(user, "em-dia"), false);
+    assert.equal(podeAcessar(user, "admin-makerpixel"), false);
   });
 
   test("sem usuário nada é permitido exceto áreas públicas", () => {
@@ -191,5 +208,24 @@ describe("authService — Fase 1: Login de verdade e validação de token", () =
     assert.equal(AuthCore.obterToken(), "");
     assert.equal(AuthCore.obterSessao(), null);
     assert.equal(eventoAuthExpirou, true);
+  });
+
+  test("6. Acesso Escritório Modelo (vendas): entra no ambiente vitrine sem perfil ADMIN_PRODUTO", async () => {
+    global.fetch = async () => {
+      throw new Error("Não deveria chamar API em modo demo");
+    };
+
+    await assert.rejects(
+      async () => AuthCore.fazerLogin("vendas", "senha_errada", { modoDemo: true }),
+      (err) => err.message === "E-mail ou senha incorretos."
+    );
+
+    const vendedor = await AuthCore.fazerLogin("vendas", "Vendas@2026", { modoDemo: true });
+    assert.equal(vendedor.email, AuthCore.DEMO_VENDAS_EMAIL);
+    assert.equal(vendedor.perfil, "ADMIN_ESCRITORIO");
+    assert.equal(vendedor.escritorioId, AuthCore.ESCRITORIO_MODELO_ID);
+    assert.equal(vendedor.escritorioModelo, true);
+    assert.equal(AuthCore.podeAcessar(vendedor, "admin-makerpixel"), false);
+    assert.equal(AuthCore.podeAcessar(vendedor, "notasync"), true);
   });
 });

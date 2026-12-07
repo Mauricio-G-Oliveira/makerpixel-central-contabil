@@ -22,7 +22,7 @@ import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
 import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
 import { mapaAjudaErroSef } from "../lib/ajuda/faq.js";
-import { useDadosExemplo } from "../lib/dadosDemo.js";
+import { emSimulacaoLocal, useDadosExemplo } from "../lib/dadosDemo.js";
 
 const STORAGE_KEY_NOTASYNC = "notasync:documentos_v3";
 const STORAGE_KEY_EXECUCOES = "notasync:execucoes_v3";
@@ -98,49 +98,36 @@ export default function NotaSync() {
   const [modalImportarCsvAberta, setModalImportarCsvAberta] = useState(false);
 
   const [certificado, setCertificado] = useState(() =>
-    CONFIG.modoDemo && dadosExemplo ? certExemplo() : null
+    emSimulacaoLocal() && dadosExemplo ? certExemplo() : null
   );
 
   const [empresas, setEmpresas] = useState(() => {
-    if (!CONFIG.modoDemo) return [];
+    if (!emSimulacaoLocal()) return [];
     const reais = lerStorageReal(STORAGE_KEY_EMPRESAS);
     if (reais.length > 0) return reais;
     return dadosExemplo ? empresasExemplo() : [];
   });
 
   const [documentos, setDocumentos] = useState(() => {
-    if (!CONFIG.modoDemo) return [];
+    if (!emSimulacaoLocal()) return [];
     const reais = lerStorageReal(STORAGE_KEY_NOTASYNC);
     if (reais.length > 0) return reais;
     return dadosExemplo ? gerarSementesNfceDemo().documentos : [];
   });
 
   const [execucoes, setExecucoes] = useState(() => {
-    if (!CONFIG.modoDemo) return [];
+    if (!emSimulacaoLocal()) return [];
     const reais = lerStorageReal(STORAGE_KEY_EXECUCOES);
     if (reais.length > 0) return reais;
     return dadosExemplo ? gerarSementesNfceDemo().execucoes : [];
   });
 
-  // Reage em tempo real ao ligar/desligar o botão Dados de Exemplo no modo demo/local
-  useEffect(() => {
-    if (!CONFIG.modoDemo) return;
-    if (dadosExemplo) {
-      setCertificado((prev) => prev || certExemplo());
-      setEmpresas((prev) => (prev.length > 0 ? prev : empresasExemplo()));
-      setDocumentos((prev) => (prev.length > 0 ? prev : gerarSementesNfceDemo().documentos));
-      setExecucoes((prev) => (prev.length > 0 ? prev : gerarSementesNfceDemo().execucoes));
-    } else {
-      setCertificado((prev) => (prev && prev._demo ? null : prev));
-      setEmpresas(lerStorageReal(STORAGE_KEY_EMPRESAS));
-      setDocumentos(lerStorageReal(STORAGE_KEY_NOTASYNC));
-      setExecucoes(lerStorageReal(STORAGE_KEY_EXECUCOES));
-    }
-  }, [dadosExemplo]);
-
   // Carregar dados reais da API quando em produção
   const carregarDadosApi = useCallback(async () => {
-    if (CONFIG.modoDemo) return;
+    if (emSimulacaoLocal()) {
+      setCarregandoApi(false);
+      return;
+    }
     setCarregandoApi(true);
     try {
       const [certRes, empRes, docRes, execRes] = await Promise.allSettled([
@@ -197,9 +184,24 @@ export default function NotaSync() {
     }
   }, [aviso]);
 
+  // Reage em tempo real ao ligar/desligar o botão Dados de Exemplo (Pages ou Escritório Modelo)
   useEffect(() => {
-    carregarDadosApi();
-  }, [carregarDadosApi]);
+    if (dadosExemplo && emSimulacaoLocal()) {
+      setCertificado((prev) => prev || certExemplo());
+      setEmpresas((prev) => (prev.length > 0 ? prev : empresasExemplo()));
+      setDocumentos((prev) => (prev.length > 0 ? prev : gerarSementesNfceDemo().documentos));
+      setExecucoes((prev) => (prev.length > 0 ? prev : gerarSementesNfceDemo().execucoes));
+      setCarregandoApi(false);
+    } else if (!dadosExemplo) {
+      setCertificado((prev) => (prev && prev._demo ? null : prev));
+      setEmpresas(CONFIG.modoDemo ? lerStorageReal(STORAGE_KEY_EMPRESAS) : []);
+      setDocumentos(CONFIG.modoDemo ? lerStorageReal(STORAGE_KEY_NOTASYNC) : []);
+      setExecucoes(CONFIG.modoDemo ? lerStorageReal(STORAGE_KEY_EXECUCOES) : []);
+      if (!CONFIG.modoDemo) {
+        carregarDadosApi();
+      }
+    }
+  }, [dadosExemplo, carregarDadosApi]);
 
   // Persistência Local somente de dados reais (nunca grava sementes fictícias no storage)
   useEffect(() => {
@@ -300,7 +302,7 @@ export default function NotaSync() {
   // Baixar arquivo ZIP com todos os XMLs do mês
   const baixarZipMes = async (cnpjAlvo = null) => {
     const anoMes = new Date().toISOString().slice(0, 7);
-    if (!CONFIG.modoDemo && cnpjAlvo) {
+    if (!emSimulacaoLocal() && cnpjAlvo) {
       try {
         const cnpjLimpo = cnpjAlvo.replace(/\D/g, "");
         const nomeArquivo = `nfce_${cnpjLimpo}_${anoMes}.zip`;
@@ -362,7 +364,7 @@ export default function NotaSync() {
 
     setBuscandoCnpj(empresa.cnpj);
 
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         const resp = await apiClient.post(
           `/api/v1/notasync/buscar-agora/${empresa.cnpj.replace(/\D/g, "")}`
@@ -436,7 +438,7 @@ export default function NotaSync() {
   };
 
   const toggleAtivoEmpresa = async (id) => {
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         const atualizada = await apiClient.patch(`/api/v1/notasync/empresas/${id}/toggle-ativo`);
         setEmpresas((lista) =>
@@ -456,7 +458,7 @@ export default function NotaSync() {
   };
 
   const excluirCertificado = async () => {
-    if (!CONFIG.modoDemo && certificado?.id) {
+    if (!emSimulacaoLocal() && certificado?.id) {
       try {
         await apiClient.del(`/api/v1/certificados/${certificado.id}`);
       } catch (err) {
@@ -470,7 +472,7 @@ export default function NotaSync() {
 
   const simularSincronizacaoGeral = async () => {
     setSincronizandoGeral(true);
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         await carregarDadosApi();
         aviso("Dados de sincronização atualizados diretamente da nuvem.");
@@ -1188,7 +1190,7 @@ export default function NotaSync() {
         aberta={modalImportarCsvAberta}
         aoFechar={() => setModalImportarCsvAberta(false)}
         onAdicionarEmpresas={async (novas) => {
-          if (!CONFIG.modoDemo) {
+          if (!emSimulacaoLocal()) {
             for (const n of novas) {
               try {
                 await apiClient.post("/api/v1/notasync/empresas", {

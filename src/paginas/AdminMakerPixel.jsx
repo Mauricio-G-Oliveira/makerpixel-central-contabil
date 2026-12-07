@@ -60,6 +60,7 @@ export default function AdminMakerPixel() {
             modulos: e.modulosAtivos || ["notasync", "reforma", "danfse", "xml-excel", "em-dia"],
             limiteUsuarios: e.maxUsuarios || 5,
             limiteEmpresas: e.maxEmpresas || 60,
+            modelo: Boolean(e.modelo),
             criadoEm: e.criadoEm,
           }))
         );
@@ -425,6 +426,12 @@ export default function AdminMakerPixel() {
                       {st.situacaoEfetiva}
                     </span>
 
+                    {esc.modelo && (
+                      <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40" title="Ambiente vitrine isolado para demonstrações comerciais">
+                        🏪 Vitrine Comercial
+                      </span>
+                    )}
+
                     {/* Badge do Plano */}
                     <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-ink-2 border border-border" title={`Plano: ${planoAtual ? planoAtual.nome : esc.planoId}`}>
                       💎 {planoAtual ? planoAtual.nome.replace("Plano ", "") : "Essencial"} ({esc.limiteArmazenamentoGb || (planoAtual && planoAtual.limiteArmazenamentoGb) || 5} GB)
@@ -608,8 +615,8 @@ export default function AdminMakerPixel() {
                     Histórico
                   </button>
 
-                  {/* Suspender / Reativar */}
-                  {st.situacaoEfetiva === "SUSPENSO" ? (
+                  {/* Suspender / Reativar (bloqueado para Escritório Modelo) */}
+                  {!esc.modelo && (st.situacaoEfetiva === "SUSPENSO" ? (
                     <button
                       type="button"
                       onClick={async () => {
@@ -657,7 +664,7 @@ export default function AdminMakerPixel() {
                     >
                       Suspender
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
             );

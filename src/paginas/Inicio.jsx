@@ -13,12 +13,14 @@ import {
 } from "../lib/ajuda/primeirosPassos.js";
 
 import { useDadosExemplo } from "../lib/dadosDemo.js";
+import { ehEscritorioModelo } from "../lib/authService.js";
 
 export default function Inicio() {
   const { usuario, pode } = useAuth();
-  const [dadosExemplo, definirDadosExemplo] = useDadosExemplo();
+  const [dadosExemplo, definirDadosExemplo, podeAlternarDemo] = useDadosExemplo(usuario);
   const [versaoEsc, setVersaoEsc] = useState(0);
   const ehAdmin = Boolean(usuario && (usuario.perfil === "admin" || usuario.perfil === "ADMIN_PRODUTO"));
+  const ehVitrineModelo = ehEscritorioModelo(usuario);
   const [checklist, setChecklist] = useState(() => calcularChecklistPrimeirosPassos(lerEstadoLocalPrimeirosPassos()));
   const [forcarChecklist, setForcarChecklist] = useState(() => isChecklistForcado());
 
@@ -102,28 +104,38 @@ export default function Inicio() {
             Olá, {usuario ? usuario.nome.split(" ")[0] : "Contador"}! 👋
           </h1>
           <p className="text-muted text-sm mt-1">
-            Painel de controle de <strong>{esc ? (esc.nomeFantasia || esc.razaoSocial) : "Central Contábil"}</strong>.
+            Painel de controle de{" "}
+            <strong>{usuario?.nomeEscritorio || (esc ? (esc.nomeFantasia || esc.razaoSocial) : "Central Contábil")}</strong>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => definirDadosExemplo(!dadosExemplo)}
-            className={
-              "text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 border transition-colors " +
-              (dadosExemplo
-                ? "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                : "border-line bg-surface-2 text-ink-2 hover:border-brand/50")
-            }
-          >
-            <span>{dadosExemplo ? "🧪 Desligar dados de exemplo" : "🧪 Ativar dados de exemplo"}</span>
-          </button>
-          <Link
-            to="/admin-makerpixel"
-            className="btn-contorno text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"
-          >
-            <span>🏢 Gerenciar Escritório</span>
-          </Link>
+          {podeAlternarDemo && (
+            <button
+              type="button"
+              onClick={() => definirDadosExemplo(!dadosExemplo)}
+              className={
+                "text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 border transition-colors " +
+                (dadosExemplo
+                  ? "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  : "border-line bg-surface-2 text-ink-2 hover:border-brand/50")
+              }
+            >
+              <span>{dadosExemplo ? "🧪 Desligar dados de exemplo" : "🧪 Ativar dados de exemplo"}</span>
+            </button>
+          )}
+          {ehAdmin && (
+            <Link
+              to="/admin-makerpixel"
+              className="btn-contorno text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"
+            >
+              <span>🏢 Gerenciar Escritório</span>
+            </Link>
+          )}
+          {ehVitrineModelo && !ehAdmin && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <span>🏪 Vitrine Comercial — Demonstração</span>
+            </span>
+          )}
         </div>
       </div>
 

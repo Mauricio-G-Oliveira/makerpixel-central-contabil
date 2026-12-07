@@ -66,11 +66,7 @@ export default function Login() {
   const depoisDeEntrar = (u) => { if (u.trocarSenha) { setS1(""); setS2(""); setErro(""); setTela("trocar"); } else irParaSistema(u); };
   const rodar = (fn) => { setErro(""); setOcupado(true); return fn().catch((e) => setErro(e.message)).finally(() => setOcupado(false)); };
 
-  const resolverEmail = (e) => {
-    const l = String(e || "").trim().toLowerCase();
-    if (l === "mauricio" || l === "maurício" || l === "admin" || l === "administrador") return AuthCore.ADMIN_EMAIL;
-    return l;
-  };
+  const resolverEmail = (e) => AuthCore.normalizarEmailLogin(e);
 
   const entrar = (ev) => {
     ev.preventDefault();

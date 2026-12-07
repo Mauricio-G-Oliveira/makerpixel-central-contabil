@@ -57,7 +57,7 @@ export default function App() {
               <Route path="em-dia" element={<SoModulo modulo="em-dia"><EmDia /></SoModulo>} />
               <Route path="ajuda" element={<Ajuda />} />
               <Route path="usuarios" element={<SoAdmin><Usuarios /></SoAdmin>} />
-              <Route path="admin-makerpixel" element={<AdminMakerPixel />} />
+              <Route path="admin-makerpixel" element={<SoAdmin><AdminMakerPixel /></SoAdmin>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

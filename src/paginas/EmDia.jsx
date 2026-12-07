@@ -16,7 +16,7 @@ import {
   calcularMetricasPainel,
   agruparMinhasTarefas
 } from "../lib/emDia.mjs";
-import { useDadosExemplo } from "../lib/dadosDemo.js";
+import { emSimulacaoLocal, useDadosExemplo } from "../lib/dadosDemo.js";
 
 const MES_ATUAL = new Date().toISOString().slice(0, 7);
 
@@ -48,13 +48,13 @@ export default function EmDia() {
 
   // Estados locais (inicia sempre zerado; exemplos só carregam se o usuário ligar Dados de Exemplo)
   const [modelos, setModelos] = useState(() =>
-    CONFIG.modoDemo && dadosExemplo ? gerarModelosPadraoDemo() : []
+    emSimulacaoLocal() && dadosExemplo ? gerarModelosPadraoDemo() : []
   );
   const [empresas, setEmpresas] = useState(() =>
-    CONFIG.modoDemo && dadosExemplo ? gerarEmpresasEmDiaDemo() : []
+    emSimulacaoLocal() && dadosExemplo ? gerarEmpresasEmDiaDemo() : []
   );
   const [tarefas, setTarefas] = useState(() => {
-    if (CONFIG.modoDemo && dadosExemplo) {
+    if (emSimulacaoLocal() && dadosExemplo) {
       return gerarMesIdempotente([], gerarEmpresasEmDiaDemo(), gerarModelosPadraoDemo(), MES_ATUAL).tarefas;
     }
     return [];
@@ -62,32 +62,12 @@ export default function EmDia() {
 
   // Diário da empresa
   const [empresaDiarioId, setEmpresaDiarioId] = useState(() =>
-    CONFIG.modoDemo && dadosExemplo ? "emp-1" : ""
+    emSimulacaoLocal() && dadosExemplo ? "emp-1" : ""
   );
   const [anotacoes, setAnotacoes] = useState(() =>
-    CONFIG.modoDemo && dadosExemplo ? criarAnotacoesExemplo() : []
+    emSimulacaoLocal() && dadosExemplo ? criarAnotacoesExemplo() : []
   );
   const [novaAnotacao, setNovaAnotacao] = useState("");
-
-  // Reage em tempo real ao ligar/desligar Dados de Exemplo
-  useEffect(() => {
-    if (!CONFIG.modoDemo) return;
-    if (dadosExemplo) {
-      const mDemo = gerarModelosPadraoDemo();
-      const eDemo = gerarEmpresasEmDiaDemo();
-      setModelos(mDemo);
-      setEmpresas(eDemo);
-      setTarefas(gerarMesIdempotente([], eDemo, mDemo, mesCompetencia).tarefas);
-      setEmpresaDiarioId("emp-1");
-      setAnotacoes(criarAnotacoesExemplo());
-    } else {
-      setModelos([]);
-      setEmpresas([]);
-      setTarefas([]);
-      setEmpresaDiarioId("");
-      setAnotacoes([]);
-    }
-  }, [dadosExemplo, mesCompetencia]);
 
   // Modal Novo/Editar Modelo
   const [modalModeloAberta, setModalModeloAberta] = useState(false);
@@ -107,7 +87,10 @@ export default function EmDia() {
 
   // Carregar dados da API em modo produção
   const carregarDadosApi = useCallback(async () => {
-    if (CONFIG.modoDemo) return;
+    if (emSimulacaoLocal()) {
+      setCarregando(false);
+      return;
+    }
     setCarregando(true);
     try {
       const [modRes, checkRes] = await Promise.allSettled([
@@ -146,13 +129,32 @@ export default function EmDia() {
     }
   }, [mesCompetencia, aviso]);
 
+  // Reage em tempo real ao ligar/desligar Dados de Exemplo (Pages ou Escritório Modelo)
   useEffect(() => {
-    carregarDadosApi();
-  }, [carregarDadosApi]);
+    if (dadosExemplo && emSimulacaoLocal()) {
+      const mDemo = gerarModelosPadraoDemo();
+      const eDemo = gerarEmpresasEmDiaDemo();
+      setModelos(mDemo);
+      setEmpresas(eDemo);
+      setTarefas(gerarMesIdempotente([], eDemo, mDemo, mesCompetencia).tarefas);
+      setEmpresaDiarioId("emp-1");
+      setAnotacoes(criarAnotacoesExemplo());
+      setCarregando(false);
+    } else if (!dadosExemplo) {
+      setModelos([]);
+      setEmpresas([]);
+      setTarefas([]);
+      setEmpresaDiarioId("");
+      setAnotacoes([]);
+      if (!CONFIG.modoDemo) {
+        carregarDadosApi();
+      }
+    }
+  }, [dadosExemplo, mesCompetencia, carregarDadosApi]);
 
   // Carregar anotações quando muda de empresa
   useEffect(() => {
-    if (CONFIG.modoDemo || !empresaDiarioId) return;
+    if (emSimulacaoLocal() || !empresaDiarioId) return;
     apiClient
       .get(`/api/v1/emdia/empresas/${empresaDiarioId}/anotacoes`)
       .then((lista) => {
@@ -164,7 +166,7 @@ export default function EmDia() {
   // Disparar geração idempotente do mês
   const dispararGerarMes = async () => {
     setCarregando(true);
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         const resp = await apiClient.post("/api/v1/emdia/gerar-mes", {
           mesCompetencia
@@ -190,7 +192,7 @@ export default function EmDia() {
 
   // Alterar status de tarefa
   const alterarStatusTarefa = async (tarefaId, novoStatus) => {
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         await apiClient.patch(`/api/v1/emdia/tarefas/${tarefaId}/status`, {
           status: novoStatus
@@ -233,7 +235,7 @@ export default function EmDia() {
     e.preventDefault();
     if (!novaAnotacao.trim()) return;
 
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         const resp = await apiClient.post("/api/v1/emdia/anotacoes", {
           empresaId: empresaDiarioId,
@@ -269,7 +271,7 @@ export default function EmDia() {
       return;
     }
 
-    if (!CONFIG.modoDemo) {
+    if (!emSimulacaoLocal()) {
       try {
         if (modeloEdicao?.id) {
           const resp = await apiClient.put(`/api/v1/emdia/modelos/${modeloEdicao.id}`, formModelo);

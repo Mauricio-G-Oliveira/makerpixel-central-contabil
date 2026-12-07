@@ -6,7 +6,7 @@ import { CONFIG } from "../config.js";
 import apiClient from "../apiClient.mjs";
 import { gerarSementesNfceDemo } from "../notasync.mjs";
 
-import { dadosExemploAtivos } from "../dadosDemo.js";
+import { dadosExemploAtivos, usandoVitrineDemo } from "../dadosDemo.js";
 
 export const KEY_CHECKLIST_FORCADO = "mp:primeiros_passos_forcado";
 export const KEY_TEM_CERTIFICADO = "notasync:tem_certificado_v3";
@@ -99,7 +99,7 @@ export function definirChecklistForcado(ativo) {
  * Lê o estado persistido localmente (modo demonstração e fallback offline).
  */
 export function lerEstadoLocalPrimeirosPassos() {
-  const mostrarDemo = Boolean(CONFIG.modoDemo && dadosExemploAtivos());
+  const mostrarDemo = usandoVitrineDemo() || Boolean(CONFIG.modoDemo && dadosExemploAtivos());
   let temCertificado = mostrarDemo;
   let empresas = [];
   let execucoes = [];
@@ -138,7 +138,7 @@ export function lerEstadoLocalPrimeirosPassos() {
 export async function carregarEstadoChecklist() {
   const local = lerEstadoLocalPrimeirosPassos();
 
-  if (CONFIG.modoDemo || !CONFIG.apiUrl) {
+  if (CONFIG.modoDemo || !CONFIG.apiUrl || usandoVitrineDemo()) {
     return calcularChecklistPrimeirosPassos(local);
   }
 

@@ -56,4 +56,35 @@ describe("dadosDemo — sistema inicia zerado e alterna com botão Liga/Desliga"
     D.definirDadosExemploAtivos(false);
     assert.equal(M.listarEscritorios().length, 1);
   });
+
+  test("somente Escritório Modelo (ou Admin no modo estático) pode ver/ativar Dados demo; clientes reais nunca veem", () => {
+    store.clear();
+    const clienteReal = {
+      id: "usr-cli",
+      email: "contato@clientereal.com.br",
+      perfil: "ADMIN_ESCRITORIO",
+      escritorioId: "esc-cliente-1",
+      escritorioModelo: false
+    };
+    const vendedorVitrine = {
+      id: "usr-vendas",
+      email: "vendas@makerpixel.demo",
+      perfil: "ADMIN_ESCRITORIO",
+      escritorioId: "00000000-0000-0000-0000-00000000d300",
+      escritorioModelo: true
+    };
+
+    D.definirDadosExemploAtivos(true);
+    assert.equal(D.podeAlternarDadosExemplo(clienteReal), false);
+    assert.equal(D.usandoVitrineDemo(clienteReal), false);
+    assert.equal(D.emSimulacaoLocal(clienteReal), false);
+
+    assert.equal(D.podeAlternarDadosExemplo(vendedorVitrine), true);
+    assert.equal(D.usandoVitrineDemo(vendedorVitrine), true);
+    assert.equal(D.emSimulacaoLocal(vendedorVitrine), true);
+
+    D.definirDadosExemploAtivos(false);
+    assert.equal(D.usandoVitrineDemo(vendedorVitrine), false);
+    assert.equal(D.emSimulacaoLocal(vendedorVitrine), false);
+  });
 });

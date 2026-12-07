@@ -5,9 +5,25 @@
 import { CONFIG } from "./config.js";
 
 export const ADMIN_EMAIL = "mauriciogoulart.deoliveira37@gmail.com";
+export const DEMO_VENDAS_EMAIL = "vendas@makerpixel.demo";
+export const ESCRITORIO_MODELO_ID = "00000000-0000-0000-0000-00000000d300";
 export const CHAVE_SESSAO = "gf.sessao";
 export const CHAVE_TOKEN = "mp_auth_token";
 const DEMO_SENHA_HASH = "624440e6ccd91743298ec1398ac2fd588dfb8c8358bed78a36d61edaa2f42aab";
+const DEMO_VENDAS_HASH = "dd57b59a67d7820cb44fb5ea6b4368fa28e255d638408287d728220689ae6dc7";
+
+export function ehAdminProduto(usuario) {
+  if (!usuario) return false;
+  const p = usuario.perfil || "";
+  return p === "admin" || p === "ADMIN_PRODUTO";
+}
+
+export function ehEscritorioModelo(usuario) {
+  if (!usuario) return false;
+  if (usuario.escritorioModelo === true) return true;
+  if (usuario.escritorioId === ESCRITORIO_MODELO_ID) return true;
+  return String(usuario.email || "").trim().toLowerCase() === DEMO_VENDAS_EMAIL;
+}
 
 async function hashSha256Hex(texto) {
   const bytes = new TextEncoder().encode(String(texto || ""));
@@ -17,10 +33,13 @@ async function hashSha256Hex(texto) {
     .join("");
 }
 
-function normalizarEmailLogin(email) {
+export function normalizarEmailLogin(email) {
   const l = String(email || "").trim().toLowerCase();
   if (l === "mauricio" || l === "maurício" || l === "admin" || l === "administrador") {
     return ADMIN_EMAIL;
+  }
+  if (l === "vendas" || l === "vendedor" || l === "demo" || l === "demonstracao" || l === "demonstração" || l === "modelo") {
+    return DEMO_VENDAS_EMAIL;
   }
   return l;
 }
@@ -61,6 +80,9 @@ export function senhaProvisoria() {
 export function podeAcessar(usuario, area) {
   if (!usuario) return false;
   if (!area || area === "inicio") return true;
+  if (area === "admin-makerpixel" || area === "usuarios") {
+    return ehAdminProduto(usuario);
+  }
   const p = usuario.perfil || "";
   if (p === "admin" || p === "ADMIN_PRODUTO" || p === "ADMIN_ESCRITORIO") return true;
   if (Array.isArray(usuario.areas) && usuario.areas.includes(area)) return true;
@@ -104,6 +126,34 @@ export function limparSessao() {
   gravarToken(null);
 }
 
+function formatarUsuarioSessao(data) {
+  const modulos = Array.isArray(data.modulosLiberados)
+    ? data.modulosLiberados
+    : (Array.isArray(data.areas) ? data.areas : []);
+
+  return {
+    id: data.usuarioId || data.id,
+    usuarioId: data.usuarioId || data.id,
+    nome: data.nome,
+    email: data.email,
+    perfil: data.perfil,
+    escritorioId: data.escritorioId,
+    nomeEscritorio: data.nomeEscritorio,
+    escritorioModelo: Boolean(
+      data.escritorioModelo ||
+      data.escritorioId === ESCRITORIO_MODELO_ID ||
+      String(data.email || "").trim().toLowerCase() === DEMO_VENDAS_EMAIL
+    ),
+    trocarSenha: !!data.trocarSenhaPrimeiroAcesso,
+    trocarSenhaPrimeiroAcesso: !!data.trocarSenhaPrimeiroAcesso,
+    testeAtivo: !!data.testeAtivo,
+    diasRestantesTeste: data.diasRestantesTeste,
+    suporteAtivo: !!data.suporteAtivo,
+    areas: modulos,
+    modulosLiberados: modulos
+  };
+}
+
 export async function fazerLogin(email, senha, config = CONFIG) {
   const emailResolvido = normalizarEmailLogin(email);
   const senhaStr = String(senha || "");
@@ -113,20 +163,37 @@ export async function fazerLogin(email, senha, config = CONFIG) {
     const hashEsperado = String(config.demoSenhaHash || DEMO_SENHA_HASH).toLowerCase();
     const hashInformado = senhaStr ? await hashSha256Hex(senhaStr) : "";
 
-    if (!emailResolvido || emailResolvido !== emailEsperado || hashInformado !== hashEsperado) {
+    const ehAdminDemo = emailResolvido && emailResolvido === emailEsperado && hashInformado === hashEsperado;
+    const ehVendasDemo = !config.demoEmail && emailResolvido === DEMO_VENDAS_EMAIL && hashInformado === DEMO_VENDAS_HASH;
+
+    if (!ehAdminDemo && !ehVendasDemo) {
       throw new Error("E-mail ou senha incorretos.");
     }
 
-    const usuarioMock = {
-      id: "usr-admin",
-      usuarioId: "usr-admin",
-      nome: "Maurício",
-      email: emailResolvido,
-      perfil: "admin",
-      ativo: true,
-      areas: IDS_AREAS,
-      modulosLiberados: IDS_AREAS
-    };
+    const usuarioMock = ehVendasDemo
+      ? {
+          id: "usr-vendas-demo",
+          usuarioId: "usr-vendas-demo",
+          nome: "Consultor Comercial (Demo)",
+          email: DEMO_VENDAS_EMAIL,
+          perfil: "ADMIN_ESCRITORIO",
+          escritorioId: ESCRITORIO_MODELO_ID,
+          nomeEscritorio: "Escritório Modelo — Demonstração Comercial",
+          escritorioModelo: true,
+          ativo: true,
+          areas: IDS_AREAS,
+          modulosLiberados: IDS_AREAS
+        }
+      : {
+          id: "usr-admin",
+          usuarioId: "usr-admin",
+          nome: "Maurício",
+          email: emailResolvido,
+          perfil: "admin",
+          ativo: true,
+          areas: IDS_AREAS,
+          modulosLiberados: IDS_AREAS
+        };
     gravarSessao(usuarioMock);
     return usuarioMock;
   }
@@ -165,27 +232,7 @@ export async function fazerLogin(email, senha, config = CONFIG) {
   const data = await res.json();
   gravarToken(data.token);
 
-  const modulos = Array.isArray(data.modulosLiberados)
-    ? data.modulosLiberados
-    : (Array.isArray(data.areas) ? data.areas : []);
-
-  const usuarioFormatado = {
-    id: data.usuarioId || data.id,
-    usuarioId: data.usuarioId || data.id,
-    nome: data.nome,
-    email: data.email,
-    perfil: data.perfil,
-    escritorioId: data.escritorioId,
-    nomeEscritorio: data.nomeEscritorio,
-    trocarSenha: !!data.trocarSenhaPrimeiroAcesso,
-    trocarSenhaPrimeiroAcesso: !!data.trocarSenhaPrimeiroAcesso,
-    testeAtivo: !!data.testeAtivo,
-    diasRestantesTeste: data.diasRestantesTeste,
-    suporteAtivo: !!data.suporteAtivo,
-    areas: modulos,
-    modulosLiberados: modulos
-  };
-
+  const usuarioFormatado = formatarUsuarioSessao(data);
   gravarSessao(usuarioFormatado);
   return usuarioFormatado;
 }
@@ -221,26 +268,7 @@ export async function validarUsuarioAtual(config = CONFIG) {
     }
 
     const data = await res.json();
-    const modulos = Array.isArray(data.modulosLiberados)
-      ? data.modulosLiberados
-      : (Array.isArray(data.areas) ? data.areas : []);
-
-    const usuarioFormatado = {
-      id: data.usuarioId || data.id,
-      usuarioId: data.usuarioId || data.id,
-      nome: data.nome,
-      email: data.email,
-      perfil: data.perfil,
-      escritorioId: data.escritorioId,
-      nomeEscritorio: data.nomeEscritorio,
-      trocarSenha: !!data.trocarSenhaPrimeiroAcesso,
-      trocarSenhaPrimeiroAcesso: !!data.trocarSenhaPrimeiroAcesso,
-      testeAtivo: !!data.testeAtivo,
-      diasRestantesTeste: data.diasRestantesTeste,
-      suporteAtivo: !!data.suporteAtivo,
-      areas: modulos,
-      modulosLiberados: modulos
-    };
+    const usuarioFormatado = formatarUsuarioSessao(data);
 
     gravarSessao(usuarioFormatado);
     return usuarioFormatado;
@@ -251,11 +279,16 @@ export async function validarUsuarioAtual(config = CONFIG) {
 
 export const AuthCore = {
   ADMIN_EMAIL,
+  DEMO_VENDAS_EMAIL,
+  ESCRITORIO_MODELO_ID,
   AREAS,
   IDS_AREAS,
   problemaSenha,
   senhaProvisoria,
   podeAcessar,
+  ehAdminProduto,
+  ehEscritorioModelo,
+  normalizarEmailLogin,
   obterToken,
   gravarToken,
   obterSessao,

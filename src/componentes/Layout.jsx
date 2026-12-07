@@ -18,6 +18,7 @@ import {
 } from "../lib/multiEscritorio.mjs";
 import { CONFIG } from "../lib/config.js";
 import { useDadosExemplo } from "../lib/dadosDemo.js";
+import { ehEscritorioModelo } from "../lib/authService.js";
 
 const VERSAO = "4.0.0";
 const FECHADAS_PADRAO = {};
@@ -58,10 +59,11 @@ function Secao({ titulo, aberta, alternar, children, recolhido, pequena }) {
 export default function Layout() {
   const { usuario, sair, pode } = useAuth();
   const [tema, alternarTema] = useTema();
-  const [dadosExemplo, definirDadosExemplo] = useDadosExemplo();
+  const [dadosExemplo, definirDadosExemplo, podeAlternarDemo] = useDadosExemplo(usuario);
   const local = useLocation();
   const navegar = useNavigate();
   const ehAdmin = usuario && (usuario.perfil === "admin" || usuario.perfil === "ADMIN_PRODUTO");
+  const ehVitrineModelo = ehEscritorioModelo(usuario);
   const [versaoEscritorio, setVersaoEscritorio] = useState(0);
   const secoes = useMemo(() => montarMenu(pode, ehAdmin), [pode, ehAdmin, local.pathname, versaoEscritorio]);
   const [fechadas, setFechadas] = useState(() => lerJson("menu:fechadas", FECHADAS_PADRAO));
@@ -224,31 +226,50 @@ export default function Layout() {
             <h1 className="text-[21px] sm:text-[22px] font-semibold tracking-tight truncate">{titulo.titulo}</h1>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={dadosExemplo}
-              onClick={() => definirDadosExemplo(!dadosExemplo)}
-              title={dadosExemplo ? "Clique para desligar e zerar os dados fictícios de demonstração" : "Clique para carregar dados fictícios de exemplo (útil em demonstrações de venda)"}
-              className={
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors " +
-                (dadosExemplo
-                  ? "border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                  : "border-line bg-surface-2 text-ink-2 hover:border-brand/50")
-              }
-            >
-              <span className={"inline-block h-2 w-2 rounded-full " + (dadosExemplo ? "bg-amber-500" : "bg-muted")} />
-              <span>{dadosExemplo ? "Dados demo: Ligado" : "Dados demo: Desligado"}</span>
-            </button>
-            <Link
-              to="/admin-makerpixel"
-              title="Clique para alternar o escritório ou gerenciar planos e testes"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft/40 px-3 py-1 text-xs font-semibold text-brand hover:border-brand-fill transition-colors"
-            >
-              <span>🏢</span>
-              <span className="max-w-[150px] truncate">{escritorio ? (escritorio.nomeFantasia || escritorio.razaoSocial) : "Central Contábil"}</span>
-              <span className="text-[10px] opacity-75">▾</span>
-            </Link>
+            {podeAlternarDemo && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={dadosExemplo}
+                onClick={() => definirDadosExemplo(!dadosExemplo)}
+                title={dadosExemplo ? "Clique para desligar e zerar os dados fictícios de demonstração" : "Clique para carregar dados fictícios de exemplo (útil em demonstrações de venda)"}
+                className={
+                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors " +
+                  (dadosExemplo
+                    ? "border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    : "border-line bg-surface-2 text-ink-2 hover:border-brand/50")
+                }
+              >
+                <span className={"inline-block h-2 w-2 rounded-full " + (dadosExemplo ? "bg-amber-500" : "bg-muted")} />
+                <span>{dadosExemplo ? "Dados demo: Ligado" : "Dados demo: Desligado"}</span>
+              </button>
+            )}
+            {ehAdmin ? (
+              <Link
+                to="/admin-makerpixel"
+                title="Clique para gerenciar escritórios, planos e testes no Painel MakerPixel"
+                className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft/40 px-3 py-1 text-xs font-semibold text-brand hover:border-brand-fill transition-colors"
+              >
+                <span>🏢</span>
+                <span className="max-w-[150px] truncate">{escritorio ? (escritorio.nomeFantasia || escritorio.razaoSocial) : "Painel SaaS"}</span>
+                <span className="text-[10px] opacity-75">▾</span>
+              </Link>
+            ) : (
+              <span
+                className={
+                  "hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold " +
+                  (ehVitrineModelo
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    : "border-line bg-surface-2 text-ink-2")
+                }
+                title={ehVitrineModelo ? "Ambiente vitrine isolado para demonstrações comerciais" : "Escritório autenticado"}
+              >
+                <span>{ehVitrineModelo ? "🏪" : "🏢"}</span>
+                <span className="max-w-[180px] truncate">
+                  {usuario?.nomeEscritorio || (escritorio ? (escritorio.nomeFantasia || escritorio.razaoSocial) : "Central Contábil")}
+                </span>
+              </span>
+            )}
             {ehTeste && <span className="rounded-full bg-brand-soft text-brand text-[12px] font-bold uppercase tracking-wide px-2.5 py-1" title="Você entrou sem senha, no modo de teste.">Modo de teste</span>}
             <button type="button" onClick={alternarTema} className="btn-contorno h-10 w-10 p-0 rounded-full" aria-label={tema === "dark" ? "Ativar tema claro" : "Ativar tema escuro"} title={tema === "dark" ? "Tema claro" : "Tema escuro"}>
               <Icone nome={tema === "dark" ? "sol" : "lua"} /></button>

@@ -8,7 +8,7 @@ import {
   calcularSemaforo,
   gerarPainelContinuaDemo
 } from "../../lib/ibsCbs.mjs";
-import { useDadosExemplo } from "../../lib/dadosDemo.js";
+import { emSimulacaoLocal, useDadosExemplo } from "../../lib/dadosDemo.js";
 
 function painelVazio(anoMes) {
   return {
@@ -40,7 +40,7 @@ export default function PainelAuditoriaContinua({ aoAbrirEmpresa, aoAbrirSieg })
   const carregarPainel = async (mesAlvo = anoMes) => {
     try {
       setCarregando(true);
-      if (CONFIG.modoDemo) {
+      if (emSimulacaoLocal()) {
         setDadosPainel(dadosExemplo ? gerarPainelContinuaDemo(mesAlvo) : painelVazio(mesAlvo));
         return;
       }
@@ -62,7 +62,7 @@ export default function PainelAuditoriaContinua({ aoAbrirEmpresa, aoAbrirSieg })
   const conferirPendentesAgora = async () => {
     try {
       setProcessandoPendentes(true);
-      if (CONFIG.modoDemo) {
+      if (emSimulacaoLocal()) {
         await new Promise((r) => setTimeout(r, 600));
         aviso("Auditoria contínua executada: 12 pendências processadas, 12 itens conferidos com a Calculadora RTC.");
         carregarPainel();
@@ -91,7 +91,7 @@ export default function PainelAuditoriaContinua({ aoAbrirEmpresa, aoAbrirSieg })
 
     try {
       setReconferindoId(empresa.empresaId);
-      if (CONFIG.modoDemo) {
+      if (emSimulacaoLocal()) {
         await new Promise((r) => setTimeout(r, 700));
         aviso(`Reconferência da empresa ${empresa.razaoSocial} concluída com a versão ativa.`);
         carregarPainel();

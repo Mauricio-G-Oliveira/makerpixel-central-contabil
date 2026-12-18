@@ -112,7 +112,7 @@ export default function AdminMakerPixel() {
     modulos: ["notasync"],
     limiteUsuarios: 2,
     limiteEmpresas: 20,
-    carregarDemo: true
+    carregarDemo: false
   });
 
   // Formulário Ativar Contrato
@@ -183,7 +183,7 @@ export default function AdminMakerPixel() {
           telefone: formTeste.telefone,
           cidade: formTeste.cidade,
           dias: Number(formTeste.dias) || 3,
-          carregarExemplos: formTeste.carregarDemo ?? true,
+          carregarExemplos: false,
         });
         setModalNovoTeste(false);
         setModalConvite({
@@ -295,7 +295,7 @@ export default function AdminMakerPixel() {
               modulos: ["notasync"],
               limiteUsuarios: 2,
               limiteEmpresas: 20,
-              carregarDemo: true
+              carregarDemo: false
             });
             setModalNovoTeste(true);
           }}
@@ -837,16 +837,6 @@ export default function AdminMakerPixel() {
                 ))}
               </div>
             </div>
-
-            <label className="flex items-center gap-2 pt-1 text-[13px] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formTeste.carregarDemo}
-                onChange={(e) => setFormTeste({ ...formTeste, carregarDemo: e.target.checked })}
-                className="rounded text-brand"
-              />
-              <span className="text-muted">Carregar dados fictícios de demonstração para apresentação comercial</span>
-            </label>
           </form>
         </Janela>
       )}

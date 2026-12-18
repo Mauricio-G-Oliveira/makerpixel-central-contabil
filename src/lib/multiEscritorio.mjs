@@ -920,7 +920,7 @@ export function statusTeste(escritorio) {
  * Gera mensagem de convite pronta para WhatsApp ou e-mail.
  */
 export function gerarMensagemConvite(escritorio, senha) {
-  const url = typeof window !== "undefined" ? window.location.origin + window.location.pathname : "https://mauricio-g-oliveira.github.io/makerpixel-central-contabil/";
+  const url = typeof window !== "undefined" ? window.location.origin + window.location.pathname : "https://app.makerpixeltech.com.br/";
   const st = statusAcesso(escritorio);
   const expiraStr = st.acessoAteFmt !== "—" ? st.acessoAteFmt : "";
 

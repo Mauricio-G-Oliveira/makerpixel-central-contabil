@@ -22,7 +22,7 @@ import apiClient from "../lib/apiClient.mjs";
 import { CONFIG } from "../lib/config.js";
 import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
 import { mapaAjudaErroSef } from "../lib/ajuda/faq.js";
-import { emSimulacaoLocal, useDadosExemplo } from "../lib/dadosDemo.js";
+import { emSimulacaoLocal, limparCacheDemoSeDesligado, useDadosExemplo } from "../lib/dadosDemo.js";
 
 const STORAGE_KEY_NOTASYNC = "notasync:documentos_v3";
 const STORAGE_KEY_EXECUCOES = "notasync:execucoes_v3";
@@ -70,6 +70,7 @@ function empresasExemplo() {
 }
 
 function lerStorageReal(key) {
+  limparCacheDemoSeDesligado();
   try {
     const s = localStorage.getItem(key);
     if (!s) return [];
@@ -82,7 +83,7 @@ function lerStorageReal(key) {
 
 export default function NotaSync() {
   const { aviso } = useAvisos();
-  const [dadosExemplo] = useDadosExemplo();
+  const [dadosExemplo, , podeAlternarDemo] = useDadosExemplo();
   const [aba, setAba] = useState("notas"); // notas | empresas | execucoes | cofre
   const [filtroEmpresa, setFiltroEmpresa] = useState("");
   const [filtroSituacao, setFiltroSituacao] = useState("");
@@ -599,12 +600,12 @@ export default function NotaSync() {
             Gerar DANFSe
           </Link>
 
-          {CONFIG.modoDemo && (
+          {podeAlternarDemo && (
             <button
               type="button"
               onClick={restaurarDemo}
               className="btn-contorno text-xs text-muted hover:text-ink py-1.5 px-2.5"
-              title="Restaurar sementes de teste do GitHub Pages"
+              title="Restaurar sementes de demonstração comercial"
             >
               Demo
             </button>

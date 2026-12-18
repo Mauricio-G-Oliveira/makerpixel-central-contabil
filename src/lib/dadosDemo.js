@@ -5,12 +5,24 @@ import { ehAdminProduto, ehEscritorioModelo, obterSessao } from "./authService.j
 export const CHAVE_DADOS_EXEMPLO = "mp:dados_exemplo_ativos";
 export const EVENTO_DADOS_EXEMPLO = "makerpixel:dados_exemplo_mudou";
 
-const CNPJS_DEMO = new Set([
+const CNPJS_DEMO_ESTRICTS = new Set([
   "11222333000181",
   "22333444000192",
   "33444555000103",
-  "44555666000180"
+  "44555666000180",
+  "44555666000177",
+  "77888999000155"
 ]);
+
+const IDS_EMPRESAS_DEMO = new Set(["emp-1", "emp-2", "emp-3", "emp-4"]);
+const IDS_EXEC_DEMO = new Set(["exec-1", "exec-2", "exec-3", "exec-4"]);
+
+function ehEmpresaDemo(e) {
+  if (!e || typeof e !== "object") return false;
+  if (e._demo === true || IDS_EMPRESAS_DEMO.has(e.id)) return true;
+  const cnpj = String(e.cnpj || "").replace(/\D/g, "");
+  return CNPJS_DEMO_ESTRICTS.has(cnpj);
+}
 
 /**
  * Indica se o usuário ligou manualmente a exibição de dados fictícios de exemplo (para demonstrações/vendas).
@@ -36,7 +48,7 @@ export function limparCacheDemoSeDesligado() {
     if (rawEmp) {
       const lista = JSON.parse(rawEmp);
       if (Array.isArray(lista)) {
-        const filtrada = lista.filter((e) => !CNPJS_DEMO.has(String(e?.cnpj || "").replace(/\D/g, "")));
+        const filtrada = lista.filter((e) => !ehEmpresaDemo(e));
         if (filtrada.length === 0) localStorage.removeItem("notasync:empresas_v3");
         else if (filtrada.length !== lista.length) localStorage.setItem("notasync:empresas_v3", JSON.stringify(filtrada));
       }
@@ -46,7 +58,12 @@ export function limparCacheDemoSeDesligado() {
     if (rawDocs) {
       const docs = JSON.parse(rawDocs);
       if (Array.isArray(docs)) {
-        const filtrados = docs.filter((d) => !String(d?.id || "").startsWith("demo-"));
+        const filtrados = docs.filter(
+          (d) =>
+            d?._demo !== true &&
+            !String(d?.id || "").startsWith("demo-") &&
+            !IDS_EMPRESAS_DEMO.has(d?.empresaId)
+        );
         if (filtrados.length === 0) localStorage.removeItem("notasync:documentos_v3");
         else if (filtrados.length !== docs.length) localStorage.setItem("notasync:documentos_v3", JSON.stringify(filtrados));
       }
@@ -56,7 +73,12 @@ export function limparCacheDemoSeDesligado() {
     if (rawExec) {
       const execs = JSON.parse(rawExec);
       if (Array.isArray(execs)) {
-        const filtradas = execs.filter((x) => !String(x?.id || "").startsWith("exec-demo-"));
+        const filtradas = execs.filter(
+          (x) =>
+            x?._demo !== true &&
+            !String(x?.id || "").startsWith("exec-demo-") &&
+            !IDS_EXEC_DEMO.has(x?.id)
+        );
         if (filtradas.length === 0) localStorage.removeItem("notasync:execucoes_v3");
         else if (filtradas.length !== execs.length) localStorage.setItem("notasync:execucoes_v3", JSON.stringify(filtradas));
       }
@@ -97,13 +119,12 @@ export function alternarDadosExemplo() {
 
 /**
  * Define quem pode visualizar e alternar o botão "Dados demo: Ligado/Desligado":
- * - Escritório Modelo comercial (funciona tanto em produção quanto no Pages);
- * - Administrador SaaS em modo de demonstração estática (Pages).
- * Clientes reais nunca veem nem ativam sementes fictícias.
+ * exclusivamente o Escritório Modelo comercial (vendas@makerpixel.demo).
+ * Tanto o Administrador SaaS quanto os clientes reais operam sempre limpos, sem controles de demonstração.
  */
 export function podeAlternarDadosExemplo(usuario = obterSessao()) {
   if (!usuario) return false;
-  return ehEscritorioModelo(usuario) || (CONFIG.modoDemo && ehAdminProduto(usuario));
+  return ehEscritorioModelo(usuario);
 }
 
 /**

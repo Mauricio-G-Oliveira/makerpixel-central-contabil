@@ -50,7 +50,7 @@ const CHAVE_NOTASYNC_EMPRESAS = "notasync:empresas_v3";
 
 export default function IbsCbs() {
   const { aviso } = useAvisos();
-  const [dadosExemplo] = useDadosExemplo();
+  const [dadosExemplo, , podeAlternarDemo] = useDadosExemplo();
   const [aba, setAba] = useState("continua"); // continua | receita | conferencia | consulta | calc | ref | lotes | sieg
   const [empresaContinuaAtiva, setEmpresaContinuaAtiva] = useState(null);
 
@@ -754,13 +754,15 @@ export default function IbsCbs() {
                 >
                   {carregando ? "Auditando..." : "Auditar Notas Sincronizadas"}
                 </button>
-                <button
-                  type="button"
-                  className="btn-fantasma btn-sm h-[38px] text-[13px]"
-                  onClick={carregarDemo}
-                >
-                  Carregar Demonstração (Cenários 2026)
-                </button>
+                {podeAlternarDemo && (
+                  <button
+                    type="button"
+                    className="btn-fantasma btn-sm h-[38px] text-[13px]"
+                    onClick={carregarDemo}
+                  >
+                    Carregar Demonstração (Cenários 2026)
+                  </button>
+                )}
               </div>
             ) : (
               /* Painel de Origem: Upload XML / ZIP */

@@ -83,8 +83,39 @@ describe("dadosDemo — sistema inicia zerado e alterna com botão Liga/Desliga"
     assert.equal(D.usandoVitrineDemo(vendedorVitrine), true);
     assert.equal(D.emSimulacaoLocal(vendedorVitrine), true);
 
+    const adminProduto = {
+      id: "usr-admin",
+      email: "mauriciogoulart.deoliveira37@gmail.com",
+      perfil: "ADMIN_PRODUTO",
+      escritorioModelo: false
+    };
+    assert.equal(D.podeAlternarDadosExemplo(adminProduto), false);
+    assert.equal(D.usandoVitrineDemo(adminProduto), false);
+
     D.definirDadosExemploAtivos(false);
     assert.equal(D.usandoVitrineDemo(vendedorVitrine), false);
     assert.equal(D.emSimulacaoLocal(vendedorVitrine), false);
+  });
+
+  test("limparCacheDemoSeDesligado remove 140 notas e execucoes legadas do seed sem apagar notas reais", () => {
+    store.clear();
+    store.set("notasync:documentos_v3", JSON.stringify([
+      { chave: "42261111222333000181550010000000011000000018", empresaId: "emp-1", numero: 1 },
+      { chave: "42269999999999000100650010000000991000000099", empresaId: "emp-real", numero: 99 }
+    ]));
+    store.set("notasync:execucoes_v3", JSON.stringify([
+      { id: "exec-1", empresaId: "emp-1" },
+      { id: "exec-real-1", empresaId: "emp-real" }
+    ]));
+
+    D.definirDadosExemploAtivos(false);
+
+    const docsRestantes = JSON.parse(store.get("notasync:documentos_v3"));
+    assert.equal(docsRestantes.length, 1);
+    assert.equal(docsRestantes[0].empresaId, "emp-real");
+
+    const execsRestantes = JSON.parse(store.get("notasync:execucoes_v3"));
+    assert.equal(execsRestantes.length, 1);
+    assert.equal(execsRestantes[0].id, "exec-real-1");
   });
 });

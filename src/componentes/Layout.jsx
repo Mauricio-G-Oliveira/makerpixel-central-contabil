@@ -7,6 +7,7 @@ import { montarMenu } from "../lib/menu.js";
 import Icone from "./Icone.jsx";
 import Suporte from "./Suporte.jsx";
 import TrocarSenha from "./TrocarSenha.jsx";
+import AssistenteIaDrawer from "./AssistenteIaDrawer.jsx";
 import { instalarApp, usePwa } from "../lib/pwa.js";
 import {
   escritorioAtivo,
@@ -226,6 +227,7 @@ export default function Layout() {
             <h1 className="text-[21px] sm:text-[22px] font-semibold tracking-tight truncate">{titulo.titulo}</h1>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <AssistenteIaDrawer rotaAtual={local.pathname} />
             {podeAlternarDemo && (
               <button
                 type="button"

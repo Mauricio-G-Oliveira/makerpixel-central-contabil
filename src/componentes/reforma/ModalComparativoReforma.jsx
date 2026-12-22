@@ -2,6 +2,7 @@ import { useState } from "react";
 import Janela from "../Janela.jsx";
 import { brl, pct, CLASSIFICACOES_REFORMA } from "../../lib/ibsCbs.mjs";
 import { Selo } from "../contabil/ui.jsx";
+import { abrirAssistenteIa } from "../../lib/iaAssistente.js";
 
 export default function ModalComparativoReforma({ aberta, aoFechar, item }) {
   const [copiado, setCopiado] = useState(false);
@@ -12,6 +13,19 @@ export default function ModalComparativoReforma({ aberta, aoFechar, item }) {
     id: item.classificacao,
     label: item.classificacao,
     selo: "pendente"
+  };
+
+  const explicarEnquadramento = () => {
+    const cst = item.cstOficial || item.cstInformado || "";
+    const cClassTrib = item.cClassTribOficial || item.cClassTribInformado || "";
+    abrirAssistenteIa({
+      pergunta: cClassTrib
+        ? `Qual a regra da LC 214/2025 para CST ${cst || "—"} e cClassTrib ${cClassTrib}?`
+        : `Qual a regra da LC 214/2025 para o CST ${cst || "000"}?`,
+      modulo: "ibs-cbs",
+      cst,
+      cClassTrib
+    });
   };
 
   const copiarParecer = () => {
@@ -55,14 +69,24 @@ export default function ModalComparativoReforma({ aberta, aoFechar, item }) {
       titulo="Conferência Lado a Lado: Destacado × Calculado"
       largura="max-w-[820px]"
       rodape={
-        <div className="flex items-center justify-between w-full">
-          <button
-            type="button"
-            className="btn-contorno btn-sm text-[13px]"
-            onClick={copiarParecer}
-          >
-            {copiado ? "✓ Parecer Técnico Copiado!" : "Copiar Parecer Técnico p/ Cliente"}
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn-contorno btn-sm text-[13px]"
+              onClick={copiarParecer}
+            >
+              {copiado ? "✓ Parecer Técnico Copiado!" : "Copiar Parecer Técnico p/ Cliente"}
+            </button>
+            <button
+              type="button"
+              className="btn-fantasma btn-sm text-[12.5px] text-brand"
+              onClick={explicarEnquadramento}
+              title="Consulta na base oficial apenas CST e cClassTrib, sem enviar CNPJ, nome ou valor"
+            >
+              🔎 Explicar CST / cClassTrib
+            </button>
+          </div>
           <button type="button" className="btn-primario btn-sm text-[13px]" onClick={aoFechar}>
             Fechar
           </button>

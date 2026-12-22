@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import Icone from "../componentes/Icone.jsx";
 import Janela from "../componentes/Janela.jsx";
+import BaseConhecimentoModal from "../componentes/BaseConhecimentoModal.jsx";
 import { Campo, Selo } from "../componentes/contabil/ui.jsx";
 import { useAvisos } from "../componentes/Avisos.jsx";
 import apiClient from "../lib/apiClient.mjs";
@@ -36,6 +37,7 @@ export default function AdminMakerPixel() {
 
   const [escritoriosApi, setEscritoriosApi] = useState([]);
   const [carregandoApi, setCarregandoApi] = useState(!CONFIG.modoDemo);
+  const [modalBaseIa, setModalBaseIa] = useState(false);
 
   const carregarEscritorios = useCallback(async () => {
     if (CONFIG.modoDemo) return;
@@ -280,30 +282,40 @@ export default function AdminMakerPixel() {
             Gestão de planos (Essencial, Escritório, Escritório+), limites de usuários/empresas/storage, contratos e tokens NotaSync.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setFormTeste({
-              nome: "",
-              cnpj: "",
-              contato: "",
-              email: "",
-              telefone: "",
-              cidade: "",
-              dias: 3,
-              planoId: "plano-essencial",
-              modulos: ["notasync"],
-              limiteUsuarios: 2,
-              limiteEmpresas: 20,
-              carregarDemo: false
-            });
-            setModalNovoTeste(true);
-          }}
-          className="btn-primario flex items-center gap-2 whitespace-nowrap self-start sm:self-auto shadow-md"
-        >
-          <Icone nome="mais" className="w-4 h-4" />
-          Novo Acesso de Teste (Dias Livres)
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setModalBaseIa(true)}
+            className="btn-contorno flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
+          >
+            <span>📚</span>
+            Base Oficial RAG
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFormTeste({
+                nome: "",
+                cnpj: "",
+                contato: "",
+                email: "",
+                telefone: "",
+                cidade: "",
+                dias: 3,
+                planoId: "plano-essencial",
+                modulos: ["notasync"],
+                limiteUsuarios: 2,
+                limiteEmpresas: 20,
+                carregarDemo: false
+              });
+              setModalNovoTeste(true);
+            }}
+            className="btn-primario flex items-center gap-2 whitespace-nowrap shadow-md"
+          >
+            <Icone nome="mais" className="w-4 h-4" />
+            Novo Acesso de Teste (Dias Livres)
+          </button>
+        </div>
       </div>
 
       {/* Cartões KPI */}
@@ -1328,6 +1340,8 @@ export default function AdminMakerPixel() {
           </div>
         </Janela>
       )}
+
+      <BaseConhecimentoModal aberta={modalBaseIa} aoFechar={() => setModalBaseIa(false)} />
     </div>
   );
 }

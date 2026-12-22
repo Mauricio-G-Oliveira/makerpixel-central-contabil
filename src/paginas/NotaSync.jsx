@@ -23,6 +23,7 @@ import { CONFIG } from "../lib/config.js";
 import BotaoAjuda from "../componentes/BotaoAjuda.jsx";
 import { mapaAjudaErroSef } from "../lib/ajuda/faq.js";
 import { emSimulacaoLocal, limparCacheDemoSeDesligado, useDadosExemplo } from "../lib/dadosDemo.js";
+import { abrirAssistenteIa } from "../lib/iaAssistente.js";
 
 const STORAGE_KEY_NOTASYNC = "notasync:documentos_v3";
 const STORAGE_KEY_EXECUCOES = "notasync:execucoes_v3";
@@ -1064,16 +1065,32 @@ export default function NotaSync() {
                         <span className="font-semibold uppercase tracking-wider block mb-1">Ação Sugerida:</span>
                         <p>{trad.acao}</p>
                       </div>
-                      {ajudaId && (
-                        <div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {ajudaId && (
                           <Link
                             to={`/ajuda#${ajudaId}`}
                             className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-brand underline underline-offset-2"
                           >
                             Como resolver →
                           </Link>
-                        </div>
-                      )}
+                        )}
+                        {ex.cStat && ex.cStat !== 118 && ex.cStat !== 117 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              abrirAssistenteIa({
+                                pergunta: `Como resolver retorno cStat ${ex.cStat} na SEF/SC?`,
+                                modulo: "notasync",
+                                codigoErro: String(ex.cStat)
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-ink hover:text-brand underline underline-offset-2"
+                            title="Consulta na base oficial apenas o código cStat, sem CNPJ ou nome da empresa"
+                          >
+                            🔎 Explicar cStat {ex.cStat}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

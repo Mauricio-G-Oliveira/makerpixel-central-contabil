@@ -5,8 +5,79 @@
  * O XML é lido com o leitor tolerante do ISS (igual no navegador e nos testes). Testado em tests/ibsCbs.test.js.
  */
 import { arvore } from "./xmlParser.mjs";
+import { META_CLASSTRIB, TABELA_CLASSTRIB } from "./cClassTribTabela.mjs";
 
+export { META_CLASSTRIB, TABELA_CLASSTRIB };
 export const TOLERANCIA = 0.03;
+
+const MAPA_CLASSTRIB = new Map(TABELA_CLASSTRIB.map((c) => [c.cClassTrib, c]));
+
+export function obterClassTrib(codigo) {
+  const dig = String(codigo || "").replace(/\D/g, "").padStart(6, "0");
+  return MAPA_CLASSTRIB.get(dig) || null;
+}
+
+export function aceitaModeloClassTrib(registro, modelo) {
+  if (!registro || !modelo) return true;
+  const m = String(modelo).trim().toUpperCase();
+  if (m === "55" || m === "NFE" || m === "NF-E") return !!registro.indNFe;
+  if (m === "65" || m === "NFCE" || m === "NFC-E") return !!registro.indNFCe;
+  if (m === "57" || m === "CTE" || m === "CT-E") return !!registro.indCTe;
+  if (m === "NFSE" || m === "NFS-E") return !!registro.indNFSe;
+  if (m === "62" || m === "NFCOM") return !!registro.indNFCom;
+  if (m === "DIR") return !!registro.indDIR;
+  if (m === "DUIMP") return !!registro.indDUIMP;
+  return true;
+}
+
+export function buscarClassTrib(filtro = "", { modelo = "" } = {}) {
+  const q = String(filtro || "").trim().toLowerCase();
+  return TABELA_CLASSTRIB.filter((c) => {
+    if (!aceitaModeloClassTrib(c, modelo)) return false;
+    if (!q) return true;
+    return (
+      c.cClassTrib.includes(q) ||
+      c.cst.includes(q) ||
+      (c.nome && c.nome.toLowerCase().includes(q)) ||
+      (c.descricao && c.descricao.toLowerCase().includes(q)) ||
+      (c.lc214 && c.lc214.toLowerCase().includes(q)) ||
+      (c.fundamentacaoLegal && c.fundamentacaoLegal.toLowerCase().includes(q)) ||
+      (Array.isArray(c.ncms) && c.ncms.some((n) => n.includes(q)))
+    );
+  });
+}
+
+export function validarModeloClassTrib(cClassTrib, modelo) {
+  const cod = String(cClassTrib || "").replace(/\D/g, "");
+  const mod = String(modelo || "").trim().toUpperCase();
+  if (!cod || (mod !== "55" && mod !== "65")) return { valido: true, registro: null, motivo: "" };
+  const reg = obterClassTrib(cod);
+  if (!reg) return { valido: true, registro: null, motivo: "" };
+  if (!aceitaModeloClassTrib(reg, mod)) {
+    const rot = mod === "65" ? "NFC-e (mod. 65)" : "NF-e (mod. 55)";
+    const dica200015 = reg.cClassTrib === "200015"
+      ? " Uso restrito a NF-e (mod. 55) para motoristas profissionais (táxi)."
+      : "";
+    return {
+      valido: false,
+      registro: reg,
+      motivo: `cClassTrib ${reg.cClassTrib} incompatível com o modelo ${rot} pela tabela v${META_CLASSTRIB.versao} (IT ${META_CLASSTRIB.informeTecnico}).${dica200015}`
+    };
+  }
+  return { valido: true, registro: reg, motivo: "" };
+}
+
+function modeloDoDocumentoItem(item) {
+  if (!item) return "";
+  if (item.modelo) return String(item.modelo).trim();
+  if (item.tpDoc) return String(item.tpDoc).trim();
+  const ch = String(item.chaveNfe || "").replace(/\D/g, "");
+  if (ch.length === 44) {
+    const m = ch.slice(20, 22);
+    if (m === "55" || m === "65") return m;
+  }
+  return "";
+}
 
 // ------------------------------------------------------------ XML (nomes em minúsculas, sem prefixo)
 function busca(el, nome) {
@@ -39,7 +110,7 @@ function numeroDoc(doc) {
 }
 
 function extrair(grp, meta) {
-  const row = Object.assign({ doc: meta.doc, nfNumber: meta.nfNumber ?? null, nItem: meta.nItem, desc: meta.desc, vProd: meta.vProd ?? null,
+  const row = Object.assign({ doc: meta.doc, nfNumber: meta.nfNumber ?? null, modelo: meta.modelo ?? null, nItem: meta.nItem, desc: meta.desc, vProd: meta.vProd ?? null,
     cProd: meta.cProd ?? null, ncm: meta.ncm ?? null, cfop: meta.cfop ?? null, qCom: meta.qCom ?? null, vUnCom: meta.vUnCom ?? null },
   { cst: null, cClassTrib: null, bc: null, pIbsUf: null, vIbsUf: null, pRedAliqUf: null, pAliqEfetUf: null,
     pIbsMun: null, vIbsMun: null, pRedAliqMun: null, pAliqEfetMun: null, vIbs: null, pCbs: null, vCbs: null, pRedAliqCbs: null, pAliqEfetCbs: null, found: !!grp });
@@ -64,11 +135,12 @@ export function lerXml(textoXml, nome) {
   try { raiz = arvore(textoXml); } catch (e) { return { erro: "XML inválido / malformado", itens: [] }; }
   const doc = { nome: "#doc", filhos: [raiz], texto: "", attrs: {} };
   const nfNumber = numeroDoc(doc);
+  const modelo = texto(doc, "mod") || null;
   const dets = todos(doc, "det");
   if (dets.length) {
     return { erro: null, itens: dets.map((det, i) => {
       const prod = busca(det, "prod"), nItem = det.attrs.nitem || i + 1;
-      return extrair(busca(det, "ibscbs") || busca(det, "ub"), { doc: nome, nfNumber, nItem, desc: texto(prod, "xprod") || "Item " + nItem, cProd: texto(prod, "cprod") || "",
+      return extrair(busca(det, "ibscbs") || busca(det, "ub"), { doc: nome, nfNumber, modelo, nItem, desc: texto(prod, "xprod") || "Item " + nItem, cProd: texto(prod, "cprod") || "",
         ncm: texto(prod, "ncm") || "", cfop: texto(prod, "cfop") || "", qCom: nTexto(prod, "qcom"), vUnCom: nTexto(prod, "vuncom"), vProd: nTexto(prod, "vprod") });
     }) };
   }
@@ -77,7 +149,7 @@ export function lerXml(textoXml, nome) {
     return { erro: null, itens: grupos.map((g, i) => {
       let desc = null;
       for (const a of g.ancestrais.slice(0, 4)) { desc = texto(a, "xprod") || texto(a, "discriminacao") || texto(a, "xserv") || texto(a, "descricao") || texto(a, "ddescricao") || texto(a, "xdescserv"); if (desc) break; }
-      return extrair(g.el, { doc: nome, nfNumber, nItem: i + 1, desc: desc || "Item " + (i + 1) });
+      return extrair(g.el, { doc: nome, nfNumber, modelo, nItem: i + 1, desc: desc || "Item " + (i + 1) });
     }) };
   }
   return { erro: "Nenhum item ou grupo IBS/CBS encontrado neste XML", itens: [] };
@@ -163,6 +235,8 @@ export function conferir(row, ref) {
   // o cClassTrib começa pelo CST (200003 → CST 200)
   if (row.cst && row.cClassTrib && soDig(row.cClassTrib).slice(0, 3) !== soDig(row.cst).padStart(3, "0"))
     add("erro", "cClassTrib " + row.cClassTrib + " não pertence ao CST " + row.cst + " (os 3 primeiros dígitos do cClassTrib são o CST).");
+  const valMod = validarModeloClassTrib(row.cClassTrib, modeloDoDocumentoItem(row));
+  if (!valMod.valido) add("erro", valMod.motivo);
   // comparação com a tabela de referência da equipe
   if (ref && Object.keys(ref).length) {
     const r = referenciaDoNcm(ref, row.ncm);
@@ -205,9 +279,11 @@ export function camposDoItem(row, ref) {
   else if (r && cstInf !== r.cst) cst.erro = "Informado " + cstInf + ", a tabela pede " + r.cst + " (NCM " + r.ncm + ")";
 
   const ct = { erro: "", correto: r ? r.cClassTrib : "" };
+  const valModCt = validarModeloClassTrib(ctInf, modeloDoDocumentoItem(row));
   if (!ctInf) ct.erro = "cClassTrib ausente";
   else if (r && ctInf !== r.cClassTrib) ct.erro = "Informado " + ctInf + ", a tabela pede " + r.cClassTrib + " (NCM " + r.ncm + ")";
   else if (cstInf && ctInf.slice(0, 3) !== cstInf) ct.erro = "Não pertence ao CST " + cstInf + " (os 3 primeiros dígitos têm que ser o CST)";
+  else if (!valModCt.valido) ct.erro = valModCt.motivo;
 
   const tributos = {};
   const erros = [];
@@ -396,10 +472,12 @@ export function auditarItemReforma(item, ref = null) {
   const bc = num(item.bc ?? item.vProd) ?? 0;
   const temGrupo = item.found !== false && item.temGrupoIbsCbs !== false;
 
-  // Busca na tabela de referência por NCM (ou LC 214)
+  // Busca na tabela de referência por NCM (ou LC 214) e na tabela oficial cClassTrib v1.80
   const refNcm = referenciaDoNcm(ref, item.ncm);
+  const regClassTrib = item.cClassTrib ? obterClassTrib(item.cClassTrib) : null;
   const redItem = num(item.pRedAliqUf ?? item.pRedAliqCbs ?? item.reducao);
-  const reducaoLegal = refNcm ? (num(refNcm.reducao) || 0) : (redItem || 0);
+  const redTabela = regClassTrib ? Number(regClassTrib.pRedCBS ?? regClassTrib.pRedIBS ?? 0) : 0;
+  const reducaoLegal = refNcm ? (num(refNcm.reducao) || 0) : (redItem !== null ? redItem : redTabela);
   const cstEsperado = refNcm ? refNcm.cst : (reducaoLegal > 0 || (item.cst && item.cst.startsWith("2")) ? (item.cst || "200") : "000");
   const cClassTribEsperado = refNcm ? refNcm.cClassTrib : (item.cClassTrib || (reducaoLegal > 0 ? "200001" : "000001"));
 
@@ -438,6 +516,7 @@ export function auditarItemReforma(item, ref = null) {
 
   const cstInf = item.cst ? soDig(item.cst).padStart(3, "0") : null;
   const cClassInf = item.cClassTrib ? soDig(item.cClassTrib).padStart(6, "0") : null;
+  const valModelo = validarModeloClassTrib(cClassInf, modeloDoDocumentoItem(item));
 
   if (!temGrupo) {
     classificacao = "SEM_GRUPO_IBSCBS";
@@ -451,6 +530,10 @@ export function auditarItemReforma(item, ref = null) {
     classificacao = "ENQUADRAMENTO_INVALIDO";
     motivoDivergencia = "cClassTrib " + item.cClassTrib + " incompatível com CST " + item.cst + " (os 3 primeiros dígitos devem ser o CST).";
     acaoRecomendada = "Corrigir o cClassTrib no cadastro de mercadorias para o código correspondente ao CST " + item.cst + ".";
+  } else if (!valModelo.valido) {
+    classificacao = "ENQUADRAMENTO_INVALIDO";
+    motivoDivergencia = valModelo.motivo;
+    acaoRecomendada = "Utilizar código cClassTrib compatível com o modelo do documento (ex.: 200015 apenas em NF-e mod. 55).";
   } else if (refNcm && cClassInf && cClassInf !== refNcm.cClassTrib) {
     classificacao = "ENQUADRAMENTO_INVALIDO";
     motivoDivergencia = "cClassTrib informado (" + item.cClassTrib + ") diverge do esperado (" + refNcm.cClassTrib + ") para o NCM " + (item.ncm || "") + ".";

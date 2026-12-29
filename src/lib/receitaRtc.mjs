@@ -282,19 +282,20 @@ export function textoVersao(v) {
   return "Regras da Receita: " + (db || "?") + (dataBr ? " de " + dataBr : "") + (app ? " (calculadora " + app + ")" : "");
 }
 
-/** Regras de redução por CST/cClassTrib + tabela LC 214/2025 para simulação local offline. */
-const REDUCAO_POR_CLASSTRIB = {
-  "200003": 100, // Cesta básica (Anexo I)
-  "200014": 100, // Hortícolas, frutas e ovos (Anexo XV)
-  "200028": 60,  // Educação (Anexo II)
-  "200029": 60,  // Saúde humana (Anexo III)
-  "200030": 60,  // Dispositivos médicos (Anexo IV)
-  "200032": 60,  // Medicamentos (art. 133)
-  "200034": 60,  // Alimentos destinados ao consumo humano (Anexo VII)
-  "200035": 60,  // Higiene pessoal e limpeza (Anexo VIII)
-  "200038": 60,  // Insumos agropecuários (Anexo IX)
-  "200001": 60   // Redução padrão de 60% em exemplos legado
-};
+import { TABELA_CLASSTRIB, META_CLASSTRIB } from "./cClassTribTabela.mjs";
+
+const CLASSTRIB_V180_MAP = Object.fromEntries(TABELA_CLASSTRIB.map((c) => [c.cClassTrib, c]));
+
+/** Regras de redução por CST/cClassTrib + tabela oficial IT 2025.002 v1.80 para simulação local offline. */
+const REDUCAO_POR_CLASSTRIB = Object.assign(
+  Object.fromEntries(
+    TABELA_CLASSTRIB.filter((c) => Number(c.pRedCBS || c.pRedIBS || 0) > 0).map((c) => [
+      c.cClassTrib,
+      { ibs: Number(c.pRedIBS || 0), cbs: Number(c.pRedCBS || 0) }
+    ])
+  ),
+  { "200001": { ibs: 60, cbs: 60 } } // Redução padrão de 60% em exemplos legado
+);
 
 const CSTS_SEM_TRIBUTACAO = new Set(["400", "410", "510", "550", "620", "800", "810", "811", "820", "830"]);
 
@@ -304,6 +305,7 @@ const CSTS_SEM_TRIBUTACAO = new Set(["400", "410", "510", "550", "620", "800", "
  */
 export function simularOperacaoLocal(operacao, refLc214 = null) {
   const ano = Number(String(operacao?.dhFatoGerador || "2026").slice(0, 4)) || 2026;
+  const modeloDoc = operacao?.tpDoc ? String(operacao.tpDoc).trim() : String(operacao?.modeloDocumento || "").trim();
   const objetos = [];
 
   for (const it of operacao?.itens || []) {
@@ -322,6 +324,25 @@ export function simularOperacaoLocal(operacao, refLc214 = null) {
         }]
       });
       continue;
+    }
+
+    const regV180 = CLASSTRIB_V180_MAP[cClassTrib];
+    if (regV180 && (modeloDoc === "65" || modeloDoc === "55")) {
+      const permitido = modeloDoc === "65" ? regV180.indNFCe : regV180.indNFe;
+      if (!permitido) {
+        const rot = modeloDoc === "65" ? "NFC-e (mod. 65)" : "NF-e (mod. 55)";
+        objetos.push({
+          nObj: it.numero,
+          estadoItem: "INCONSISTENCIA_ENTRADA",
+          erros: [{
+            code: "REG-MOD",
+            title: "cClassTrib incompatível com o modelo do documento",
+            pointer: "#/itens/" + it.numero + "/cClassTrib",
+            detail: `cClassTrib ${cClassTrib} incompatível com o modelo ${rot} pela tabela v${META_CLASSTRIB.versao} (IT ${META_CLASSTRIB.informeTecnico}).`
+          }]
+        });
+        continue;
+      }
     }
 
     if (refLc214 && it.ncm) {
@@ -359,32 +380,49 @@ export function simularOperacaoLocal(operacao, refLc214 = null) {
       ? it.aliquotasNominais
       : { cbs: 0.90, ibsEstadual: 0.10, ibsMunicipal: 0.00 };
 
-    let red = 0;
+    let redCbs = 0;
+    let redIbs = 0;
     if (cst === "200" || cst === "011" || cst === "515") {
       if (refLc214 && it.ncm) {
         const n = soDig(it.ncm);
         for (let k = n.length; k >= 2; k--) {
-          if (refLc214[n.slice(0, k)]) { red = Number(refLc214[n.slice(0, k)].reducao || 0); break; }
+          if (refLc214[n.slice(0, k)]) {
+            const v = Number(refLc214[n.slice(0, k)].reducao || 0);
+            redCbs = v;
+            redIbs = v;
+            break;
+          }
         }
       }
-      if (!red) red = REDUCAO_POR_CLASSTRIB[cClassTrib] ?? 60;
+      if (!redCbs && !redIbs) {
+        const entryRed = REDUCAO_POR_CLASSTRIB[cClassTrib];
+        if (entryRed) {
+          redCbs = entryRed.cbs;
+          redIbs = entryRed.ibs;
+        } else {
+          redCbs = 60;
+          redIbs = 60;
+        }
+      }
     }
+    const red = Math.max(redCbs, redIbs);
 
     const bc = arred(it.baseCalculo || 0);
-    const fator = 1 - red / 100;
-    const efCbs = arred(aliqNom.cbs * fator, 4);
-    const efUf = arred(aliqNom.ibsEstadual * fator, 4);
-    const efMun = arred(aliqNom.ibsMunicipal * fator, 4);
+    const fatorCbs = 1 - redCbs / 100;
+    const fatorIbs = 1 - redIbs / 100;
+    const efCbs = arred(aliqNom.cbs * fatorCbs, 4);
+    const efUf = arred(aliqNom.ibsEstadual * fatorIbs, 4);
+    const efMun = arred(aliqNom.ibsMunicipal * fatorIbs, 4);
 
     const vCbs = arred(bc * efCbs / 100);
     const vUf = arred(bc * efUf / 100);
     const vMun = arred(bc * efMun / 100);
     const vIbs = arred(vUf + vMun);
 
-    const bloco = (campoP, pNom, pEf, campoV, vVal, nome) => {
+    const bloco = (campoP, pNom, pEf, campoV, vVal, nome, redTrib) => {
       const g = { [campoP]: pNom.toFixed(2), [campoV]: vVal.toFixed(2) };
-      if (red > 0) g.gRed = { pRedAliq: red.toFixed(2), pAliqEfet: pEf.toFixed(4) };
-      g.memoriaCalculo = `${nome}: R$ ${bc.toFixed(2)} × ${pEf.toFixed(4)}%` + (red > 0 ? ` (nominal ${pNom.toFixed(2)}% com redução de ${red}%)` : "") + ` = R$ ${vVal.toFixed(2)}`;
+      if (redTrib > 0) g.gRed = { pRedAliq: redTrib.toFixed(2), pAliqEfet: pEf.toFixed(4) };
+      g.memoriaCalculo = `${nome}: R$ ${bc.toFixed(2)} × ${pEf.toFixed(4)}%` + (redTrib > 0 ? ` (nominal ${pNom.toFixed(2)}% com redução de ${redTrib}%)` : "") + ` = R$ ${vVal.toFixed(2)}`;
       return g;
     };
 
@@ -398,10 +436,10 @@ export function simularOperacaoLocal(operacao, refLc214 = null) {
           cClassTrib,
           gIBSCBS: {
             vBC: bc.toFixed(2),
-            gIBSUF: bloco("pIBSUF", aliqNom.ibsEstadual, efUf, "vIBSUF", vUf, "IBS-UF"),
-            gIBSMun: bloco("pIBSMun", aliqNom.ibsMunicipal, efMun, "vIBSMun", vMun, "IBS-Mun"),
+            gIBSUF: bloco("pIBSUF", aliqNom.ibsEstadual, efUf, "vIBSUF", vUf, "IBS-UF", redIbs),
+            gIBSMun: bloco("pIBSMun", aliqNom.ibsMunicipal, efMun, "vIBSMun", vMun, "IBS-Mun", redIbs),
             vIBS: vIbs.toFixed(2),
-            gCBS: bloco("pCBS", aliqNom.cbs, efCbs, "vCBS", vCbs, "CBS")
+            gCBS: bloco("pCBS", aliqNom.cbs, efCbs, "vCBS", vCbs, "CBS", redCbs)
           }
         }
       }

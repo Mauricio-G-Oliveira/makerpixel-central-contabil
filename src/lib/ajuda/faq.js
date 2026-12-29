@@ -223,24 +223,24 @@ export const FAQ = [
     id: "ibs-o-que-confere",
     categoria: "auditor-ibs-cbs",
     pergunta: "O que o Auditor IBS/CBS confere em cada nota fiscal?",
-    resposta: "Para cada item da nota, o auditor verifica: 1) se o XML trouxe as tags do grupo IBS/CBS exigidas pela NT 2025.002; 2) se o CST e o cClassTrib estão compatíveis com o NCM do produto conforme a tabela da LC 214/2025; 3) se houve redução legal de alíquota prevista para aquele item; e 4) se a conta de CBS, IBS Estadual e IBS Municipal fecha dentro da tolerância de R$ 0,01.",
-    palavras: ["confere", "audita", "grupo", "cst", "cclasstrib", "ncm", "aliquota", "reducao", "conta"],
+    resposta: "Para cada item da nota, o auditor verifica: 1) se o XML trouxe as tags do grupo IBS/CBS exigidas pela NT 2025.002; 2) se o CST e o cClassTrib (tabela vigente IT 2025.002 v1.80 com 182 códigos) estão compatíveis entre si, com o modelo do documento (NF-e mod. 55 / NFC-e mod. 65) e com o NCM conforme a LC 214/2025; 3) se houve redução legal de alíquota prevista para aquele item; e 4) se a conta de CBS, IBS Estadual e IBS Municipal fecha dentro da tolerância de R$ 0,01.",
+    palavras: ["confere", "audita", "grupo", "cst", "cclasstrib", "ncm", "modelo", "1.80", "182", "aliquota", "reducao", "conta"],
     telaRelacionada: { rota: "/ibs-cbs", label: "Abrir Auditor IBS/CBS" }
   },
   {
     id: "ibs-status-auditoria",
     categoria: "auditor-ibs-cbs",
     pergunta: "O que significam os resultados da auditoria (OK, Divergência, Enquadramento e Sem Grupo)?",
-    resposta: "• OK (Conforme): valores destacados e enquadramento batem com a regra dentro de R$ 0,01.\n• Divergência de Valor: o imposto calculado no XML difere em mais de R$ 0,01 do valor de referência.\n• Enquadramento Inválido: o CST ou cClassTrib usado na nota não combina com o NCM/regra do item.\n• Sem Grupo IBS/CBS: o ERP emitiu a nota sem as tags da Reforma Tributária.\n• Erro de Cálculo (Não calculado): faltam dados válidos de base de cálculo ou a calculadora não pôde retornar o item.",
-    palavras: ["confere", "diverge", "nao calculado", "ok", "divergencia", "enquadramento", "sem grupo", "semaforo"],
+    resposta: "• OK (Conforme): valores destacados e enquadramento batem com a regra dentro de R$ 0,01.\n• Divergência de Valor: o imposto calculado no XML difere em mais de R$ 0,01 do valor de referência.\n• Enquadramento Inválido: o CST ou cClassTrib usado na nota não combina com o NCM, o CST ou o modelo do documento (ex.: 200015 em NFC-e).\n• Sem Grupo IBS/CBS: o ERP emitiu a nota sem as tags da Reforma Tributária.\n• Erro de Cálculo (Não calculado): faltam dados válidos de base de cálculo ou a calculadora não pôde retornar o item.",
+    palavras: ["confere", "diverge", "nao calculado", "ok", "divergencia", "enquadramento", "sem grupo", "semaforo", "200015"],
     telaRelacionada: { rota: "/ibs-cbs", label: "Ver conferência no Auditor" }
   },
   {
     id: "ibs-calculadora-receita",
     categoria: "auditor-ibs-cbs",
     pergunta: "Como funciona a calculadora da Receita Federal e a versão das regras?",
-    resposta: "Na auditoria em nuvem, o sistema envia os dados da operação (NCM, CST, cClassTrib, base de cálculo, município e UF) para a Calculadora RTC da Receita Federal — que é um serviço público em piloto da LC 214/2025. Cada conferência salva a versão da tabela de regras aplicada (versaoDb), permitindo reconferir o mês inteiro caso a Receita atualize alguma alíquota.",
-    palavras: ["calculadora", "receita federal", "rtc", "piloto", "versao", "regras", "versaodb", "reconferir"],
+    resposta: "Na auditoria em nuvem, o sistema envia os dados da operação (NCM, CST, cClassTrib, modelo do documento, base de cálculo, município e UF) para a Calculadora RTC da Receita Federal e utiliza a tabela cClassTrib v1.80 (IT 2025.002, 182 códigos, publicada em 23/12/2026). Cada conferência salva a versão aplicada (versaoDb), permitindo reconferir o mês inteiro caso a Receita atualize alguma alíquota.",
+    palavras: ["calculadora", "receita federal", "rtc", "piloto", "versao", "1.80", "182", "regras", "versaodb", "reconferir"],
     telaRelacionada: { rota: "/ibs-cbs", label: "Abrir Auditor IBS/CBS" }
   },
   {

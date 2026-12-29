@@ -196,4 +196,24 @@ describe("Receita RTC — resposta e comparação", () => {
     assert.equal(res.nivel, "erro");
     assert.match(res.campos.cClassTrib.erro, /Não pertence ao CST 000/);
   });
+
+  test("IT 2025.002 v1.80: simularOperacaoLocal bloqueia 200015 em NFC-e (65) e calcula alíquota zero em NF-e (55)", () => {
+    const opNfce = R.montarOperacao(
+      [item({ cst: "200", cClassTrib: "200015", ncm: "87032210", bc: 100000 })],
+      { dhEmi: "2026-12-28", municipio: "4218707", uf: "SC", modelo: "65" },
+      "nfce-200015"
+    ).operacao;
+    const simNfce = R.lerResultado(R.simularOperacaoLocal(opNfce));
+    assert.equal(simNfce[1].estadoItem, "INCONSISTENCIA_ENTRADA");
+    assert.equal(simNfce[1].erros[0].code, "REG-MOD");
+
+    const opNfe = R.montarOperacao(
+      [item({ cst: "200", cClassTrib: "200015", ncm: "87032210", bc: 100000 })],
+      { dhEmi: "2026-12-28", municipio: "4218707", uf: "SC", modelo: "55" },
+      "nfe-200015"
+    ).operacao;
+    const simNfe = R.lerResultado(R.simularOperacaoLocal(opNfe));
+    assert.equal(simNfe[1].vCbs, 0);
+    assert.equal(simNfe[1].redCbs.pRedAliq, 100);
+  });
 });

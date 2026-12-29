@@ -29,10 +29,31 @@ const SINONIMOS_LOCAIS = [
   { usuario: "insumos agropecuarios", base: "200038 Anexo IX" },
   { usuario: "diferimento", base: "CST 515" },
   { usuario: "aliquota zero", base: "200003 200014" },
-  { usuario: "planilha xml", base: "XML para Excel" }
+  { usuario: "planilha xml", base: "XML para Excel" },
+  { usuario: "tabela classtrib", base: "v1.80 182" },
+  { usuario: "carro pcd", base: "200057 200058 200059" },
+  { usuario: "taxi", base: "200015" }
 ];
 
 const REGRAS_LC214_E_MANUAIS_LOCAIS = [
+  {
+    id: "lc-v180-tabela",
+    categoria: "REFORMA_RTC",
+    fonte: "Portal Nacional da NF-e · IT 2025.002 v1.80",
+    referencia: "IT 2025.002 v1.80 · Tabela cClassTrib (182 códigos)",
+    palavras: ["1.80", "v1.80", "182", "classtrib", "informe tecnico", "2025.002", "200057", "200058", "200059", "410038", "410039", "510002", "550030", "550031", "820010"],
+    resposta:
+      "A tabela oficial cClassTrib segue o Informe Técnico 2025.002 v1.80 (publicado em 23/12/2026, implantação até 04/01/2027), com 182 códigos vigentes (nenhum código removido e CSTs mantidos). Novos códigos: 200057, 200058, 200059 (automóveis PcD/TEA), 410038 e 410039 (ativo imobilizado pelo fabricante e extração mineral), 510002 (insumos agropecuários DUIMP), 550030 e 550031 (permanência temporária/aeronaves) e 820010 (contranota produtor rural)."
+  },
+  {
+    id: "lc-200015-pcd",
+    categoria: "REFORMA_RTC",
+    fonte: "Portal Nacional da NF-e · IT 2025.002 v1.80",
+    referencia: "LC 214/2025, Art. 149 · cClassTrib 200015, 200057, 200058 e 200059",
+    palavras: ["200015", "200057", "200058", "200059", "taxi", "pcd", "autista", "tea", "nfce", "motoristas profissionais"],
+    resposta:
+      "Na v1.80 (LC 214/2025, Art. 149, alíquota zero 100%): • 200015 ficou restrito a motoristas profissionais (táxi) com indNFCe desligado (incompatível com NFC-e mod. 65, válido na NF-e mod. 55); • 200057 (PcD física/visual/auditiva), 200058 (PcD mental severa/profunda) e 200059 (TEA) cobrem automóveis para PcD em NF-e."
+  },
   {
     id: "lc-art-343",
     categoria: "REFORMA_RTC",
@@ -74,18 +95,18 @@ const REGRAS_LC214_E_MANUAIS_LOCAIS = [
     categoria: "REFORMA_RTC",
     fonte: "LC 214/2025 & Calculadora RTC Receita Federal",
     referencia: "LC 214/2025, Art. 133 · cClassTrib 200032 (CST 200)",
-    palavras: ["cst 200", "200032", "medicamentos", "art 133", "reducao 60"],
+    palavras: ["cst 200", "200032", "medicamentos", "art 133", "reducao 60", "inddir"],
     resposta:
-      "Enquadramento cClassTrib 200032 (CST 200): Medicamentos destinados ao consumo humano, com redução de 60% conforme LC 214/2025, Art. 133."
+      "Enquadramento cClassTrib 200032 (CST 200): Medicamentos destinados ao consumo humano, com redução de 60% conforme LC 214/2025, Art. 133 (na v1.80: indDIR desligado)."
   },
   {
     id: "lc-200038",
     categoria: "REFORMA_RTC",
     fonte: "LC 214/2025 & Calculadora RTC Receita Federal",
     referencia: "LC 214/2025, Anexo IX · cClassTrib 200038 e 515001 (CST 200 / 515)",
-    palavras: ["cst 200", "cst 515", "515", "200038", "515001", "agro", "insumos agropecuarios", "diferimento", "anexo ix"],
+    palavras: ["cst 200", "cst 515", "515", "200038", "515001", "510002", "agro", "insumos agropecuarios", "diferimento", "anexo ix", "duimp"],
     resposta:
-      "Enquadramento cClassTrib 200038 (CST 200) e 515001 (CST 515 com diferimento): Insumos agropecuários e aquícolas, sujeitos à redução de 60% conforme LC 214/2025, Anexo IX."
+      "Enquadramento cClassTrib 200038 (CST 200) e 515001 (CST 515 com diferimento): Insumos agropecuários e aquícolas, sujeitos à redução de 60% conforme LC 214/2025, Anexo IX. Na v1.80, 515001 teve indDUIMP desligado (para DUIMP com diferimento usar 510002)."
   },
   {
     id: "man-danfse-excel",

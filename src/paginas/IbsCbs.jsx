@@ -16,7 +16,9 @@ import {
   extrairItensDeDocumentosNotasync,
   gerarLoteReformaDemo,
   exportarDivergenciasCsv,
-  CLASSIFICACOES_REFORMA
+  CLASSIFICACOES_REFORMA,
+  META_CLASSTRIB,
+  buscarClassTrib
 } from "../lib/ibsCbs.mjs";
 import {
   compararComReceita,
@@ -1078,7 +1080,9 @@ export default function IbsCbs() {
 
 // ------------------------------------------------------------ Subcomponente Consulta Reforma
 function ConsultaReforma() {
+  const [modoConsulta, setModoConsulta] = useState("classtrib"); // classtrib | ncm
   const [busca, setBusca] = useState("");
+  const [modeloFiltro, setModeloFiltro] = useState("");
   const [categoria, setCategoria] = useState("todos");
   const [linhas, setLinhas] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -1090,6 +1094,11 @@ function ConsultaReforma() {
       setCarregando(false);
     }).catch(() => setCarregando(false));
   }, []);
+
+  const classTribsFiltrados = useMemo(
+    () => buscarClassTrib(busca, { modelo: modeloFiltro }),
+    [busca, modeloFiltro]
+  );
 
   const filtradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -1112,86 +1121,212 @@ function ConsultaReforma() {
     });
   }, [linhas, busca, categoria]);
 
+  const indicadoresAtivos = (c) => {
+    const docs = [];
+    if (c.indNFe) docs.push("NF-e");
+    if (c.indNFCe) docs.push("NFC-e");
+    if (c.indCTe) docs.push("CT-e");
+    if (c.indNFSe) docs.push("NFS-e");
+    if (c.indNFCom) docs.push("NFCom");
+    if (c.indDIR) docs.push("DIR");
+    if (c.indDUIMP) docs.push("DUIMP");
+    return docs;
+  };
+
   return (
     <section className="cartao space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <div>
           <h2 className="text-[16px] font-semibold text-ink">Consulta de Enquadramentos da Reforma (LC 214/2025)</h2>
           <p className="text-[12.5px] text-muted">
-            Pesquise o NCM ou produto para obter o cClassTrib sugerido, o CST esperado, o anexo legal e o percentual de redução.
+            Tabela oficial cClassTrib (IT {META_CLASSTRIB.informeTecnico} v{META_CLASSTRIB.versao} · {META_CLASSTRIB.totalCodigos} códigos) e enquadramentos por NCM.
           </p>
         </div>
-        <div className="text-[12.5px] text-muted font-medium">
-          {linhas.length} enquadramentos regulamentares compilados
+        <div className="inline-flex rounded-lg border border-line bg-surface p-0.5">
+          <button
+            type="button"
+            onClick={() => setModoConsulta("classtrib")}
+            className={"rounded-md px-3 py-1.5 text-[12.5px] " + (modoConsulta === "classtrib" ? "bg-brand-soft text-brand font-semibold" : "text-ink-2")}
+          >
+            Tabela cClassTrib v{META_CLASSTRIB.versao} ({META_CLASSTRIB.totalCodigos})
+          </button>
+          <button
+            type="button"
+            onClick={() => setModoConsulta("ncm")}
+            className={"rounded-md px-3 py-1.5 text-[12.5px] " + (modoConsulta === "ncm" ? "bg-brand-soft text-brand font-semibold" : "text-ink-2")}
+          >
+            Por NCM ({linhas.length})
+          </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          placeholder="Pesquisar por NCM (ex: 1006, 8471, 3004), cClassTrib ou nome..."
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          className="flex-1 min-w-[280px] text-[13px]"
-        />
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            ["todos", "Todos"],
-            ["cesta", "Cesta Básica (Anexo I)"],
-            ["saude", "Saúde & Medicamentos"],
-            ["agro", "Insumos Agro (Anexo IX)"],
-            ["horti", "Hortícolas & Ovos (Anexo XV)"]
-          ].map(([cat, label]) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoria(cat)}
-              className={"px-3 py-1 text-[12px] rounded-full font-medium transition-colors " + (categoria === cat ? "bg-brand text-white font-semibold" : "bg-surface-2 text-ink-2 hover:bg-line")}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {carregando ? (
-        <p className="text-center py-8 text-muted text-[13px]">Carregando tabelas da LC 214/2025...</p>
-      ) : !filtradas.length ? (
-        <p className="text-center py-8 text-muted text-[13px]">Nenhum enquadramento encontrado para a pesquisa.</p>
-      ) : (
-        <div className="overflow-x-auto relative rounded-lg border border-line">
-          <table className="w-full text-[12.5px]">
-            <thead className="bg-surface-2 text-[11px] uppercase tracking-wide text-muted">
-              <tr>
-                <th className="px-3 py-2 text-left font-semibold">NCM</th>
-                <th className="px-3 py-2 text-left font-semibold">cClassTrib</th>
-                <th className="px-2 py-2 text-left font-semibold">CST</th>
-                <th className="px-2 py-2 text-right font-semibold">Redução</th>
-                <th className="px-3 py-2 text-left font-semibold min-w-[280px]">Descrição da Mercadoria</th>
-                <th className="px-3 py-2 text-left font-semibold">Fundamentação na LC 214/2025</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {filtradas.slice(0, 50).map((l, i) => (
-                <tr key={i} className="hover:bg-surface-2/60">
-                  <td className="px-3 py-2 font-mono font-semibold text-brand tabular-nums">{l[0]}</td>
-                  <td className="px-3 py-2 font-mono tabular-nums font-medium">{l[3]}</td>
-                  <td className="px-2 py-2 font-mono tabular-nums">{l[2]}</td>
-                  <td className="px-2 py-2 text-right tabular-nums font-semibold">
-                    <span className={Number(l[4]) > 0 ? "text-credit" : "text-ink"}>{l[4]}%</span>
-                  </td>
-                  <td className="px-3 py-2 text-ink leading-snug">{l[1]}</td>
-                  <td className="px-3 py-2 text-[11.5px] text-muted">{l[5]}</td>
-                </tr>
+      {modoConsulta === "classtrib" ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              placeholder="Buscar código (ex: 200057, 410038, 200015), CST, artigo ou descrição..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              className="flex-1 min-w-[280px] text-[13px]"
+            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                ["", `Todos (${META_CLASSTRIB.totalCodigos})`],
+                ["55", "NF-e (55)"],
+                ["65", "NFC-e (65)"],
+                ["57", "CT-e"],
+                ["NFSE", "NFS-e"],
+                ["62", "NFCom"],
+                ["DIR", "DIR"],
+                ["DUIMP", "DUIMP"]
+              ].map(([modVal, label]) => (
+                <button
+                  key={modVal || "all"}
+                  type="button"
+                  onClick={() => setModeloFiltro(modVal)}
+                  className={"px-3 py-1 text-[12px] rounded-full font-medium transition-colors " + (modeloFiltro === modVal ? "bg-brand text-white font-semibold" : "bg-surface-2 text-ink-2 hover:bg-line")}
+                >
+                  {label}
+                </button>
               ))}
-            </tbody>
-          </table>
-          {filtradas.length > 50 && (
-            <div className="p-2.5 text-center text-[12px] text-muted bg-surface-2/50 border-t border-line">
-              Exibindo 50 de {filtradas.length} resultados. Refine o termo de busca para localizar produtos específicos.
+            </div>
+          </div>
+
+          <div className="text-[12px] text-muted flex flex-wrap items-center justify-between gap-2">
+            <span>{classTribsFiltrados.length} código(s) encontrado(s) na IT {META_CLASSTRIB.informeTecnico} v{META_CLASSTRIB.versao}</span>
+            <span>Publicação Portal NF-e: 23/12/2026 · Implantação até 04/01/2027</span>
+          </div>
+
+          {!classTribsFiltrados.length ? (
+            <p className="text-center py-8 text-muted text-[13px]">Nenhum cClassTrib encontrado para os filtros informados.</p>
+          ) : (
+            <div className="overflow-x-auto relative rounded-lg border border-line">
+              <table className="w-full text-[12.5px]">
+                <thead className="bg-surface-2 text-[11px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-semibold">cClassTrib</th>
+                    <th className="px-2 py-2 text-left font-semibold">CST</th>
+                    <th className="px-2 py-2 text-right font-semibold">Redução</th>
+                    <th className="px-3 py-2 text-left font-semibold min-w-[260px]">Descrição</th>
+                    <th className="px-3 py-2 text-left font-semibold">LC 214/25</th>
+                    <th className="px-3 py-2 text-left font-semibold">Documentos Habilitados</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {classTribsFiltrados.slice(0, 80).map((c) => (
+                    <tr key={c.cClassTrib} className="hover:bg-surface-2/60">
+                      <td className="px-3 py-2 font-mono font-semibold text-brand tabular-nums">{c.cClassTrib}</td>
+                      <td className="px-2 py-2 font-mono tabular-nums">{c.cst}</td>
+                      <td className="px-2 py-2 text-right tabular-nums font-semibold">
+                        <span className={Number(c.pRedCBS || c.pRedIBS) > 0 ? "text-credit" : "text-ink"}>
+                          {c.pRedIBS !== c.pRedCBS ? `${c.pRedIBS}/${c.pRedCBS}%` : `${c.pRedCBS}%`}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-ink leading-snug">
+                        <span className="font-medium block">{c.nome}</span>
+                        {c.descricao && c.descricao !== c.nome && (
+                          <span className="text-[11.5px] text-muted block mt-0.5 line-clamp-2">{c.descricao}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-[11.5px] text-muted whitespace-nowrap">
+                        {c.lc214 || (c.anexo ? `Anexo ${c.anexo}` : "—")}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-1">
+                          {indicadoresAtivos(c).length ? (
+                            indicadoresAtivos(c).map((d) => (
+                              <span key={d} className="px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-surface-2 border border-line text-ink-2">
+                                {d}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-[11px] text-muted">Outros DF-e</span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {classTribsFiltrados.length > 80 && (
+                <div className="p-2.5 text-center text-[12px] text-muted bg-surface-2/50 border-t border-line">
+                  Exibindo 80 de {classTribsFiltrados.length} códigos. Digite código, CST ou palavra-chave para refinar.
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              placeholder="Pesquisar por NCM (ex: 1006, 8471, 3004), cClassTrib ou nome..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              className="flex-1 min-w-[280px] text-[13px]"
+            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                ["todos", "Todos"],
+                ["cesta", "Cesta Básica (Anexo I)"],
+                ["saude", "Saúde & Medicamentos"],
+                ["agro", "Insumos Agro (Anexo IX)"],
+                ["horti", "Hortícolas & Ovos (Anexo XV)"]
+              ].map(([cat, label]) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoria(cat)}
+                  className={"px-3 py-1 text-[12px] rounded-full font-medium transition-colors " + (categoria === cat ? "bg-brand text-white font-semibold" : "bg-surface-2 text-ink-2 hover:bg-line")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {carregando ? (
+            <p className="text-center py-8 text-muted text-[13px]">Carregando tabelas da LC 214/2025...</p>
+          ) : !filtradas.length ? (
+            <p className="text-center py-8 text-muted text-[13px]">Nenhum enquadramento encontrado para a pesquisa.</p>
+          ) : (
+            <div className="overflow-x-auto relative rounded-lg border border-line">
+              <table className="w-full text-[12.5px]">
+                <thead className="bg-surface-2 text-[11px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-semibold">NCM</th>
+                    <th className="px-3 py-2 text-left font-semibold">cClassTrib</th>
+                    <th className="px-2 py-2 text-left font-semibold">CST</th>
+                    <th className="px-2 py-2 text-right font-semibold">Redução</th>
+                    <th className="px-3 py-2 text-left font-semibold min-w-[280px]">Descrição da Mercadoria</th>
+                    <th className="px-3 py-2 text-left font-semibold">Fundamentação na LC 214/2025</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filtradas.slice(0, 50).map((l, i) => (
+                    <tr key={i} className="hover:bg-surface-2/60">
+                      <td className="px-3 py-2 font-mono font-semibold text-brand tabular-nums">{l[0]}</td>
+                      <td className="px-3 py-2 font-mono tabular-nums font-medium">{l[3]}</td>
+                      <td className="px-2 py-2 font-mono tabular-nums">{l[2]}</td>
+                      <td className="px-2 py-2 text-right tabular-nums font-semibold">
+                        <span className={Number(l[4]) > 0 ? "text-credit" : "text-ink"}>{l[4]}%</span>
+                      </td>
+                      <td className="px-3 py-2 text-ink leading-snug">{l[1]}</td>
+                      <td className="px-3 py-2 text-[11.5px] text-muted">{l[5]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filtradas.length > 50 && (
+                <div className="p-2.5 text-center text-[12px] text-muted bg-surface-2/50 border-t border-line">
+                  Exibindo 50 de {filtradas.length} resultados. Refine o termo de busca para localizar produtos específicos.
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -1391,6 +1526,7 @@ function CalculadoraReceita({ versaoObj, refTabela }) {
   const [modo, setModo] = useState("regime"); // regime | base
   const [f, setF] = useState({
     data: hoje,
+    modelo: "55",
     municipio: "4218707",
     uf: "SC",
     ncm: "84713012",
@@ -1495,7 +1631,7 @@ function CalculadoraReceita({ versaoObj, refTabela }) {
         dhEmi: f.data,
         municipio: f.municipio,
         uf: f.uf.toUpperCase(),
-        modelo: "55",
+        modelo: f.modelo,
         aliquotasNominais
       },
       "calculadora-avulsa"
@@ -1600,16 +1736,16 @@ function CalculadoraReceita({ versaoObj, refTabela }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {[
-                ["Integral (000/000001)", "84713012", "", "000", "000001"],
-                ["Cesta Básica (200/200003)", "10063021", "", "200", "200003"],
-                ["Educação NBS (200/200028)", "", "122011200", "200", "200028"],
-                ["Medicamento (200/200032)", "30049069", "", "200", "200032"]
-              ].map(([rot, ncm, nbs, cst, ct]) => (
+                ["Integral (000/000001)", "55", "84713012", "", "000", "000001"],
+                ["Cesta Básica (200/200003)", "55", "10063021", "", "200", "200003"],
+                ["Educação NBS (200/200028)", "", "", "122011200", "200", "200028"],
+                ["Medicamento (200/200032)", "55", "30049069", "", "200", "200032"]
+              ].map(([rot, modDoc, ncm, nbs, cst, ct]) => (
                 <button
                   key={rot}
                   type="button"
                   className="btn-fantasma btn-sm text-[11.5px] border border-line"
-                  onClick={() => setF({ ...f, ncm, nbs, cst, cClassTrib: ct })}
+                  onClick={() => setF({ ...f, modelo: modDoc, ncm, nbs, cst, cClassTrib: ct })}
                 >
                   {rot}
                 </button>
@@ -1620,6 +1756,18 @@ function CalculadoraReceita({ versaoObj, refTabela }) {
           <form onSubmit={calcularItemReceita} className="space-y-4">
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {campo(f, setF, "data", "Data do fato gerador", "", ano >= 2027 ? "2027+: exige alíquotas nominais." : "2026: usa alíquotas de referência.", { type: "date" })}
+              <Campo rotulo="Modelo do documento" id="cr-modelo">
+                <select
+                  id="cr-modelo"
+                  value={f.modelo}
+                  onChange={(e) => setF({ ...f, modelo: e.target.value })}
+                >
+                  <option value="55">NF-e (mod. 55)</option>
+                  <option value="65">NFC-e (mod. 65)</option>
+                  <option value="">NFS-e / Outro</option>
+                </select>
+                <span className="block mt-1 text-[11.5px] text-muted">Valida indicadores v1.80 por modelo.</span>
+              </Campo>
               {campo(f, setF, "municipio", "Município (código IBGE)", "4218707", "7 dígitos (Tubarão = 4218707).", { inputMode: "numeric", maxLength: 7 })}
               {campo(f, setF, "uf", "UF", "SC", "Sigla do estado.", { maxLength: 2 })}
               {campo(f, setF, "ncm", "NCM (bens)", "84713012", "8 dígitos sem pontos.", { inputMode: "numeric", maxLength: 10 })}

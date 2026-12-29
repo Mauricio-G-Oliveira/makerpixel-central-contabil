@@ -217,3 +217,80 @@ describe("Fase 8 — Auditoria da Reforma Tributária (LC 214/2025)", () => {
     assert.equal(auditado.classificacao, "OK");
   });
 });
+
+describe("IT 2025.002 v1.80 — Tabela cClassTrib oficial (182 códigos) e indicadores", () => {
+  test("versão 1.80 carrega todos os 182 códigos sem remover nenhum código antigo", () => {
+    assert.equal(A.META_CLASSTRIB.versao, "1.80");
+    assert.equal(A.META_CLASSTRIB.informeTecnico, "2025.002");
+    assert.equal(A.META_CLASSTRIB.totalCodigos, 182);
+    assert.equal(A.TABELA_CLASSTRIB.length, 182);
+
+    for (const antigo of ["000001", "200003", "200014", "200015", "200028", "200032", "515001", "830001"]) {
+      assert.ok(A.obterClassTrib(antigo), "Código antigo preservado: " + antigo);
+    }
+  });
+
+  test("encontra todos os 9 códigos novos na busca/consulta da tabela", () => {
+    const novos = [
+      ["200057", "200", 100],
+      ["200058", "200", 100],
+      ["200059", "200", 100],
+      ["410038", "410", 0],
+      ["410039", "410", 0],
+      ["510002", "510", 0],
+      ["550030", "550", 0],
+      ["550031", "550", 0],
+      ["820010", "820", 0]
+    ];
+    for (const [cod, cst, red] of novos) {
+      const encontrados = A.buscarClassTrib(cod);
+      const reg = encontrados.find((c) => c.cClassTrib === cod);
+      assert.ok(reg, "Novo código encontrado na consulta: " + cod);
+      assert.equal(reg.cst, cst);
+      assert.equal(reg.pRedCBS, red);
+    }
+    assert.equal(A.buscarClassTrib("510002", { modelo: "55" }).some((c) => c.cClassTrib === "510002"), false);
+    assert.equal(A.buscarClassTrib("510002", { modelo: "DUIMP" }).some((c) => c.cClassTrib === "510002"), true);
+  });
+
+  test("indicadores atualizados na v1.80: 200015, 200032, 410029, 515001, 550024 e 550025", () => {
+    const c200015 = A.obterClassTrib("200015");
+    assert.equal(c200015.indNFCe, false);
+    assert.equal(c200015.indNFe, true);
+    assert.match(c200015.nome, /motoristas profissionais/i);
+    assert.ok(!/pessoas com deficiência/i.test(c200015.nome));
+
+    assert.equal(A.obterClassTrib("200032").indDIR, false);
+    assert.equal(A.obterClassTrib("410029").indNFCom, true);
+    assert.equal(A.obterClassTrib("515001").indDUIMP, false);
+    assert.equal(A.obterClassTrib("550024").indNFe, true);
+    assert.equal(A.obterClassTrib("550025").indNFe, true);
+  });
+
+  test("200015 não é sugerido/aceito para NFC-e (65), continua válido para NF-e (55) e lê XML legado sem quebrar", () => {
+    assert.equal(A.buscarClassTrib("200015", { modelo: "65" }).some((c) => c.cClassTrib === "200015"), false);
+    assert.equal(A.buscarClassTrib("200015", { modelo: "55" }).some((c) => c.cClassTrib === "200015"), true);
+
+    const xmlNfceLegada = `<?xml version="1.0" encoding="UTF-8"?><nfeProc><NFe><infNFe><ide><nNF>410</nNF><mod>65</mod></ide><det nItem="1"><prod><cProd>TX-1</cProd><xProd>Veículo táxi</xProd><NCM>87032210</NCM><qCom>1</qCom><vUnCom>80000</vUnCom><vProd>80000</vProd></prod><imposto><IBSCBS><CST>200</CST><cClassTrib>200015</cClassTrib><gIBSCBS><vBC>80000.00</vBC><gIBSUF><pIBSUF>0.10</pIBSUF><gRed><pRedAliq>100</pRedAliq><pAliqEfet>0</pAliqEfet></gRed><vIBSUF>0.00</vIBSUF></gIBSUF><gIBSMun><pIBSMun>0</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun><vIBS>0.00</vIBS><gCBS><pCBS>0.90</pCBS><gRed><pRedAliq>100</pRedAliq><pAliqEfet>0</pAliqEfet></gRed><vCBS>0.00</vCBS></gCBS></gIBSCBS></IBSCBS></imposto></det></infNFe></NFe></nfeProc>`;
+
+    // Leitura não quebra
+    const parsed = A.lerXml(xmlNfceLegada, "nfce_legada.xml");
+    assert.equal(parsed.erro, null);
+    assert.equal(parsed.itens.length, 1);
+    assert.equal(parsed.itens[0].modelo, "65");
+    assert.equal(parsed.itens[0].cClassTrib, "200015");
+
+    // Auditoria e conferência apontam incompatibilidade com NFC-e
+    const audNfce = A.auditarItemReforma(parsed.itens[0]);
+    assert.equal(audNfce.classificacao, "ENQUADRAMENTO_INVALIDO");
+    assert.match(audNfce.motivoDivergencia, /NFC-e/i);
+
+    const confNfce = A.conferir(parsed.itens[0]);
+    assert.equal(confNfce.nivel, "erro");
+    assert.match(confNfce.campos.cClassTrib.erro, /NFC-e/i);
+
+    // Mesma operação em NF-e (mod 55) continua válida
+    const audNfe = A.auditarItemReforma({ ...parsed.itens[0], modelo: "55" });
+    assert.equal(audNfe.classificacao, "OK");
+  });
+});

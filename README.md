@@ -8,7 +8,7 @@
 [![Testes Automatizados](https://img.shields.io/badge/Testes-110%20Passando%20(100%25)-10b981?style=for-the-badge&logo=nodedotjs)](https://github.com/Mauricio-G-Oliveira/makerpixel-central-contabil)
 [![PWA](https://img.shields.io/badge/PWA-Instalável%20e%20Offline--First-6366f1?style=for-the-badge)](https://mauricio-g-oliveira.github.io/makerpixel-central-contabil/)
 
-> **Plataforma SaaS enxuta para escritórios contábeis e pilotos reais**: busca contínua de DF-e na SEF/SC sem intermediadores (NotaSync), integração com SIEG (NF-e/CT-e), auditoria contínua da Reforma Tributária (IBS/CBS - LC 214/2025), gerador de DANFSe WASM no navegador, conversor universal de XML para Excel, gestão diária de tarefas (Em Dia) e garantias completas de privacidade LGPD.
+> **Plataforma SaaS pronta para uso para escritórios contábeis**: busca contínua de DF-e na SEF/SC sem intermediadores (NotaSync), auditoria contínua da Reforma Tributária (IBS/CBS - LC 214/2025, tabela cClassTrib v1.80), gerador de DANFSe WASM no navegador, conversor universal de XML para Excel, gestão diária de tarefas (Em Dia) e garantias completas de privacidade LGPD.
 
 ---
 
@@ -19,11 +19,11 @@
 | **Auditoria Contínua IBS/CBS** | **Produção** | As notas entram automaticamente por múltiplas fontes (SEF/SC e SIEG), enfileiram em segundo plano e são auditadas de forma autônoma e idempotente pela Calculadora RTC. Painel com semáforo (🟢🟡🔴), resumo "desde ontem" e drill-down em 1 clique. |
 | **Integração SIEG** | **Em preparação** | Coleta contínua de NF-e (55) e CT-e (57) com chave de API criptografada no cofre AES-256-GCM do escritório. Em homologação técnica aguardando documentação oficial da API. |
 | **NotaSync Nuvem & Cofre A1** | **Produção** | Upload direto para cofre AES-256-GCM, monitoramento de empresas, busca na SEF/SC, download em streaming de ZIPs e tradução de erros da Fazenda (ex.: cStat 8002). |
-| **Auditor Reforma Tributária (LC 214/2025)** | **Produção** | Validação item a item de IBS/CBS, alíquotas de teste de 2026, modal lado a lado com fundamentação legal e integração com a Calculadora RTC da Receita Federal. |
+| **Auditor Reforma Tributária (LC 214/2025)** | **Produção** | Validação item a item de IBS/CBS com a tabela cClassTrib v1.80 do Informe Técnico 2025.002 (182 códigos), modal lado a lado com fundamentação legal e integração com a Calculadora RTC da Receita Federal. |
 | **DANFSe Nacional (WASM)** | **Produção** | Emissão e visualização de Documento Auxiliar da NFS-e no navegador via WebAssembly (zero envio de XML a servidores externos). |
 | **XML → Excel Universal** | **Produção** | Conversor multi-aba (Notas e Itens) de arquivos avulsos, ZIPs ou notas do mês diretamente via API. |
-| **Em Dia (Rotinas e Obrigações)** | **Piloto** | Geração mensal idempotente por competência, modelos customizáveis, diário da empresa e criação de tarefas preventivas automáticas de divergências IBS/CBS. |
-| **Admin MakerPixel** | **Produção** | Criação de testes de 30 dias, gestão de planos e limites, prorrogações, conversões e suspensão imediata de escritórios. |
+| **Em Dia (Rotinas e Obrigações)** | **Produção** | Geração mensal idempotente por competência, modelos customizáveis, diário da empresa e criação de tarefas preventivas automáticas de divergências IBS/CBS. |
+| **Admin MakerPixel** | **Produção** | Gestão de planos e limites, ativações, prorrogações, conversões e suspensão imediata de escritórios. |
 | **Garantias LGPD (Artigos 17 e 18)** | **Produção** | Exportação completa dos dados do escritório em arquivo ZIP estruturado e expurgo definitivo com dupla confirmação do CNPJ. |
 | **Modo Demonstração** | **Demonstração** | Flag `VITE_MODO_DEMO=true` para visualização comercial com dados fictícios em memória sem requerer backend conectado. |
 
@@ -31,7 +31,7 @@
 
 ## 📚 Documentação Técnica
 - [Guia de Deploy em Produção (Render, Supabase, CORS)](docs/deploy-guia.md)
-- [Roteiro de Validação de Ponta a Ponta para Pilotos Reais](docs/roteiro-piloto.md)
+- [Roteiro de Validação de Ponta a Ponta](docs/roteiro-piloto.md)
 - [Histórico de Versões e Atualizações](CHANGELOG.md)
 
 ---
